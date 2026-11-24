@@ -86,6 +86,7 @@ class SendTest(unittest.TestCase):
 						"-o", "fax-number=13155551234",
 						"-o", "Quality=FINE", "-o", "PageSize=Letter",
 						"-o", "job-hold-until=no-hold",
+						"-o", "pdftops-renderer=gs",
 						"/tmp/x.pdf"])
 
 	def test_the_title_is_made_safe_for_brothers_scripts(self):

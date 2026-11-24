@@ -85,12 +85,19 @@ def send (pdf_path, number, title):
 	title = re.sub(r'[^A-Za-z0-9_.-]+', '_', title)
 	try:
 		# no-hold: the queue holds every job that arrives without a number so
-		# that fax_queue can ask for one, and this one already has it
+		# that fax_queue can ask for one, and this one already has it.
+		# pdftops-renderer=gs: CUPS turns the pdf into the PostScript Brother's
+		# filter reads, and poppler's pdftops, its default, cut the end off a
+		# Type 1 font Firefox had embedded ("cleart" for cleartomark). The
+		# Ghostscript inside Brother's filter stopped there, and the filter
+		# sent the error message on as the fax, so the machine printed it.
+		# Ghostscript writes that PostScript whole
 		result = subprocess.run(["lp", "-d", FAX_QUEUE, "-t", title,
 								"-o", "fax-number=" + number,
 								"-o", "Quality=FINE",
 								"-o", "PageSize=Letter",
 								"-o", "job-hold-until=no-hold",
+								"-o", "pdftops-renderer=gs",
 								pdf_path],
 								capture_output = True, text = True, timeout = 60)
 	except (OSError, subprocess.SubprocessError) as e:
