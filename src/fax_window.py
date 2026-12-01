@@ -146,14 +146,13 @@ class FaxGUI (Gtk.Builder):
 
 	def forget_held_jobs (self, job_ids):
 		'''cancel the held print jobs behind these rows, faxed or discarded,
-		and drop the pdfs fax_queue made of them'''
+		and drop the rows and the pdfs fax_queue made of them'''
 		faxing.cancel_jobs(job_ids)
-		for row in self.document_store:
-			if row[3] in job_ids and os.path.exists(row[0]):
-				os.remove(row[0])
+		self.drop_held_jobs(job_ids)
 
 	def drop_held_jobs (self, job_ids):
-		"rows whose held job was canceled from the print queue"
+		'''rows whose held job is gone from the print queue, canceled there or
+		here, and their pdfs'''
 		if not job_ids:
 			return
 		for row in list(self.document_store):
@@ -165,10 +164,12 @@ class FaxGUI (Gtk.Builder):
 
 	def remove_clicked (self, button):
 		model, tree_iter = self.get_object('document_selection').get_selected()
-		if tree_iter is not None:
-			job_id = model[tree_iter][3]
-			if job_id:
-				self.forget_held_jobs([job_id])
+		if tree_iter is None:
+			return
+		job_id = model[tree_iter][3]
+		if job_id:
+			self.forget_held_jobs([job_id])
+		else:
 			model.remove(tree_iter)
 			self.update_pages()
 
@@ -320,14 +321,17 @@ class FaxGUI (Gtk.Builder):
 
 	def may_close (self):
 		'''closing would strand the held print jobs listed, so they are
-		canceled - but only once the user has said so'''
+		canceled - but only once the user has said so, and only the ones the
+		question named. It runs a main loop of its own, and fax_queue goes on
+		adding what is printed meanwhile; closing would leave such a job held
+		and never collected again, so the window stays open, showing it'''
 		held = self.held_job_ids()
 		if not held:
 			return True
 		if not self.ask_to_discard(len(held)):
 			return False
 		self.forget_held_jobs(held)
-		return True
+		return not self.held_job_ids()
 
 	def window_delete_event (self, window, event):
 		return not self.may_close() # True keeps the window open

@@ -212,6 +212,29 @@ class FaxQueueTest(harness.DBTestCase):
 		self.assertEqual(self.conn.canceled, [5])
 		self.assertIsNone(self.watcher.gui)
 
+	def test_a_print_made_while_closing_asks_is_neither_canceled_nor_lost(self):
+		'''the question runs a main loop, so the watcher goes on adding what
+		is printed while it is open; Yes cancels only what it named'''
+		self.hold_manual(5)
+		self.watcher.poll()
+		gui = self.watcher.gui
+		def print_meanwhile(count):
+			self.hold_manual(6)
+			self.watcher.poll()
+			return True
+		with mock.patch.object(gui, 'ask_to_discard',
+								side_effect = print_meanwhile) as ask:
+			gui.close_clicked(None)
+		ask.assert_called_once_with(1)
+		self.assertEqual(self.conn.canceled, [5])
+		self.assertIs(self.watcher.gui, gui) # still open, showing the new one
+		self.assertEqual([row[2] for row in self.rows()], [6])
+		with mock.patch.object(gui, 'ask_to_discard', return_value = True) as ask:
+			gui.close_clicked(None)
+		ask.assert_called_once_with(1)
+		self.assertEqual(self.conn.canceled, [5, 6])
+		self.assertIsNone(self.watcher.gui)
+
 	def test_a_print_canceled_from_the_queue_leaves_the_fax(self):
 		self.hold_manual(5)
 		self.hold_manual(6)

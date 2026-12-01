@@ -67,7 +67,8 @@
     <item><p>Remove takes a printed document out of the fax and cancels it in
     the print queue.</p></item>
     <item><p>Closing the window asks before canceling the printed documents
-    still waiting.</p></item>
+    still waiting. Anything printed while that question is open is not
+    canceled with them: the window stays open with it, ready to fax.</p></item>
     <item><p>Anything printed while PyGtk Posting is closed waits in the print
     queue, and opens the Send fax window the next time PyGtk Posting
     starts.</p></item>
