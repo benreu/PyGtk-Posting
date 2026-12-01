@@ -146,9 +146,27 @@ class FaxGUI (Gtk.Builder):
 
 	def forget_held_jobs (self, job_ids):
 		'''cancel the held print jobs behind these rows, faxed or discarded,
-		and drop the rows and the pdfs fax_queue made of them'''
-		faxing.cancel_jobs(job_ids)
+		and drop the rows and the pdfs fax_queue made of them. Returns
+		{job id: why} for the jobs that could not be canceled, for
+		warn_uncanceled.'''
+		failed = faxing.cancel_jobs(job_ids)
 		self.drop_held_jobs(job_ids)
+		return failed
+
+	def warn_uncanceled (self, failed):
+		'''A job left held is collected again the next time Posting starts and
+		offered as a new fax, pages faxed or removed already and all, so the
+		user has to cancel it. Called last, once the rows are done with: the
+		message runs a main loop, and fax_queue adds rows during it.'''
+		if not failed:
+			return
+		jobs = '\n'.join("%s-%s: %s" % (faxing.FAX_QUEUE, job_id, why)
+							for job_id, why in sorted(failed.items()))
+		faxing.show_message(self.window, Gtk.MessageType.WARNING,
+						"These printed documents could not be canceled in the "
+						"print queue:\n\n%s\n\nCancel them there. Until then "
+						"they are still held, and the next time PyGtk Posting "
+						"starts it will offer them again as a new fax." % jobs)
 
 	def drop_held_jobs (self, job_ids):
 		'''rows whose held job is gone from the print queue, canceled there or
@@ -168,7 +186,7 @@ class FaxGUI (Gtk.Builder):
 			return
 		job_id = model[tree_iter][3]
 		if job_id:
-			self.forget_held_jobs([job_id])
+			self.warn_uncanceled(self.forget_held_jobs([job_id]))
 		else:
 			model.remove(tree_iter)
 			self.update_pages()
@@ -291,8 +309,10 @@ class FaxGUI (Gtk.Builder):
 		self.get_object('status_label').set_label("%s  %s" %
 						(GLib.DateTime.new_now_local().format("%-I:%M %p"),
 						faxing.queued_message(job, number)))
-		self.forget_held_jobs(self.held_job_ids()) # their pages went in this fax
+		# their pages went in this fax
+		failed = self.forget_held_jobs(self.held_job_ids())
 		self.clear()
+		self.warn_uncanceled(failed)
 
 	def clear (self):
 		'''ready for the next fax, and no second press of Send can repeat this
@@ -330,7 +350,7 @@ class FaxGUI (Gtk.Builder):
 			return True
 		if not self.ask_to_discard(len(held)):
 			return False
-		self.forget_held_jobs(held)
+		self.warn_uncanceled(self.forget_held_jobs(held))
 		return not self.held_job_ids()
 
 	def window_delete_event (self, window, event):

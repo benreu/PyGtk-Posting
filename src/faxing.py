@@ -110,23 +110,35 @@ def send (pdf_path, number, title):
 	return match.group(1) if match else ''
 
 def cancel_jobs (job_ids):
-	'''Cancel held print jobs whose pages have been faxed or discarded. One
-	already gone - canceled from the print queue, say - is not an error, and
-	nothing here may raise: it runs after a fax has been sent, and a failure
-	must not leave the window looking unsent.'''
+	'''Cancel held print jobs whose pages have been faxed or discarded, and
+	return {job id: why} for the ones that may still be held, which the next
+	Posting to start would collect as a new fax. One already gone - canceled
+	from the print queue, say - counts as canceled. Nothing here may raise: it
+	runs after a fax has been sent, and a failure must not leave the window
+	looking unsent.'''
 	if not job_ids:
-		return
+		return {}
 	try:
 		import cups
 		conn = cups.Connection()
-	except Exception:
+	except Exception as e:
 		traceback.print_exc()
-		return
+		return {job_id: str(e) or type(e).__name__ for job_id in job_ids}
+	# what CUPS answers for a job that does not exist, or is already
+	# canceled, aborted or completed
+	gone = (cups.IPP_NOT_FOUND, cups.IPP_NOT_POSSIBLE)
+	failed = {}
 	for job_id in job_ids:
 		try:
 			conn.cancelJob(job_id)
-		except Exception:
+		except cups.IPPError as e:
+			status, message = e.args
+			if status not in gone:
+				failed[job_id] = message
+		except Exception as e:
 			traceback.print_exc()
+			failed[job_id] = str(e) or type(e).__name__
+	return failed
 
 def missing_queue_message ():
 	return ("There is no fax queue named %s on this computer.\n\n"

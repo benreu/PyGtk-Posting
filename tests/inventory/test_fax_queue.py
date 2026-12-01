@@ -42,6 +42,7 @@ class FakeConnection:
 		self.jobs = {} # job id: attributes
 		self.documents = {} # job id: [(path, document-format)]
 		self.canceled = []
+		self.refuse = set() # jobs whose Cancel-Job fails, as cupsd's may
 
 	def hold(self, job_id, documents, queue = 'BRFAX', state = fax_queue.HELD,
 				**attrs):
@@ -69,6 +70,15 @@ class FakeConnection:
 		return {'file': copy, 'document-format': document_format}
 
 	def cancelJob(self, job_id):
+		if job_id in self.refuse:
+			raise cups.IPPError(cups.IPP_SERVICE_UNAVAILABLE,
+								'Service Unavailable')
+		if job_id not in self.jobs:
+			raise cups.IPPError(cups.IPP_NOT_FOUND,
+								'Job #%s does not exist.' % job_id)
+		if self.jobs[job_id]['job-state'] >= CANCELED:
+			raise cups.IPPError(cups.IPP_NOT_POSSIBLE, "Job #%s is already "
+								"canceled - can't cancel." % job_id)
 		self.canceled.append(job_id)
 		self.jobs[job_id]['job-state'] = CANCELED
 
@@ -235,6 +245,53 @@ class FaxQueueTest(harness.DBTestCase):
 		self.assertEqual(self.conn.canceled, [5, 6])
 		self.assertIsNone(self.watcher.gui)
 
+	def warning(self):
+		self.assertEqual(self.message.call_count, 1)
+		self.assertEqual(self.message.call_args[0][1], Gtk.MessageType.WARNING)
+		return self.message.call_args[0][2]
+
+	def test_a_print_left_held_after_send_is_reported(self):
+		'''its pages went in the fax, and the next Posting to start would
+		offer them again as a new one'''
+		self.hold_manual(5)
+		self.hold_manual(6)
+		self.watcher.poll()
+		self.conn.refuse.add(5)
+		self.assertEqual(len(self.send()), 1)
+		self.assertEqual(self.conn.canceled, [6])
+		self.assertEqual(len(self.watcher.gui.document_store), 0) # it went
+		text = self.warning()
+		self.assertIn('BRFAX-5: Service Unavailable', text)
+		self.assertNotIn('BRFAX-6', text)
+		self.assertIn('next time', text)
+
+	def test_a_removed_print_left_held_is_reported(self):
+		self.hold_manual(5)
+		self.watcher.poll()
+		self.conn.refuse.add(5)
+		gui = self.watcher.gui
+		gui.get_object('document_selection').select_path(0)
+		gui.remove_clicked(None)
+		self.assertEqual(self.rows(), [])
+		self.assertIn('BRFAX-5', self.warning())
+
+	def test_a_print_left_held_on_closing_is_reported(self):
+		self.hold_manual(5)
+		self.watcher.poll()
+		self.conn.refuse.add(5)
+		gui = self.watcher.gui
+		with mock.patch.object(gui, 'ask_to_discard', return_value = True):
+			gui.close_clicked(None)
+		self.assertIn('BRFAX-5', self.warning())
+		self.assertIsNone(self.watcher.gui)
+
+	def test_a_print_already_canceled_in_the_queue_is_not_reported(self):
+		self.hold_manual(5)
+		self.watcher.poll()
+		self.conn.jobs[5]['job-state'] = CANCELED # before the next poll sees it
+		self.send()
+		self.message.assert_not_called()
+
 	def test_a_print_canceled_from_the_queue_leaves_the_fax(self):
 		self.hold_manual(5)
 		self.hold_manual(6)
@@ -332,17 +389,39 @@ class HoldNoticeTest(harness.DBTestCase):
 
 class CancelJobsTest(unittest.TestCase):
 
-	def test_one_job_already_gone_does_not_stop_the_rest(self):
+	def cancel(self, job_ids, *results):
 		conn = mock.Mock()
-		conn.cancelJob.side_effect = [cups.IPPError(1, 'gone'), None]
+		conn.cancelJob.side_effect = results
 		with mock.patch.object(cups, 'Connection', return_value = conn):
-			faxing.cancel_jobs([5, 6])
+			failed = faxing.cancel_jobs(job_ids)
 		self.assertEqual([c[0][0] for c in conn.cancelJob.call_args_list],
-							[5, 6])
+							job_ids) # each one tried
+		return failed
 
-	def test_no_scheduler_does_not_raise(self):
-		with mock.patch.object(cups, 'Connection', side_effect = RuntimeError):
-			faxing.cancel_jobs([5])
+	def test_a_job_already_gone_counts_as_canceled(self):
+		self.assertEqual(self.cancel([5, 6, 7],
+						cups.IPPError(cups.IPP_NOT_FOUND, 'does not exist'),
+						cups.IPPError(cups.IPP_NOT_POSSIBLE, 'already canceled'),
+						None), {})
+
+	def test_a_job_that_may_still_be_held_is_returned(self):
+		with mock.patch.object(faxing.traceback, 'print_exc'):
+			failed = self.cancel([5, 6, 7],
+						cups.IPPError(cups.IPP_FORBIDDEN, 'Forbidden'),
+						RuntimeError('server went away'), None)
+		self.assertEqual(failed, {5: 'Forbidden', 6: 'server went away'})
+
+	def test_no_scheduler_returns_every_job(self):
+		with mock.patch.object(cups, 'Connection',
+						side_effect = RuntimeError('failed to connect')), \
+				mock.patch.object(faxing.traceback, 'print_exc'):
+			self.assertEqual(faxing.cancel_jobs([5, 6]),
+							{5: 'failed to connect', 6: 'failed to connect'})
+
+	def test_nothing_to_cancel_asks_nobody(self):
+		with mock.patch.object(cups, 'Connection') as connection:
+			self.assertEqual(faxing.cancel_jobs([]), {})
+		connection.assert_not_called()
 
 
 if __name__ == '__main__':

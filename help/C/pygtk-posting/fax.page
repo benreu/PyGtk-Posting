@@ -69,6 +69,10 @@
     <item><p>Closing the window asks before canceling the printed documents
     still waiting. Anything printed while that question is open is not
     canceled with them: the window stays open with it, ready to fax.</p></item>
+    <item><p>If the print queue will not cancel a printed document once it has
+    been faxed, removed or discarded, a message names it. Cancel it in the
+    print queue yourself: until then it is still held, and the next time PyGtk
+    Posting starts it offers that document again as a new fax.</p></item>
     <item><p>Anything printed while PyGtk Posting is closed waits in the print
     queue, and opens the Send fax window the next time PyGtk Posting
     starts.</p></item>
