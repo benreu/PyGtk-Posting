@@ -7,7 +7,7 @@
 # dial, and that nothing here can ever reach the real lp - subprocess.run and
 # faxing.send are mocked in every test that could send.
 
-import os, sys, shutil, tempfile, unittest
+import os, re, sys, shutil, subprocess, tempfile, unittest
 from unittest import mock
 
 # the harness is a directory up, beside the other test folders; its
@@ -126,6 +126,48 @@ class PdfTestCase(unittest.TestCase):
 		self.directory = tempfile.mkdtemp(prefix = 'test_faxing_')
 		self.addCleanup(shutil.rmtree, self.directory, True)
 		self.two_pages = write_pdf(os.path.join(self.directory, 'two.pdf'), 2)
+
+
+class RendererTest(PdfTestCase):
+	'''The argv test above cannot tell an option CUPS acts on from a misspelled
+	one it ignores. So this has cupsfilter convert a pdf with send's own
+	options, as far as the PostScript Brother's filter reads, and checks which
+	program its log says made it: without pdftops-renderer=gs, CUPS picks
+	pdftops for a Brother PPD. cupsfilter stops at that PostScript, before
+	Brother's filter, so nothing can be dialed'''
+
+	def setUp(self):
+		super().setUp()
+		try:
+			from fax_queue import PPD # the PPD the held jobs convert with
+		except ImportError:
+			self.skipTest("needs python3-cups")
+		if not (os.path.exists(PPD) and shutil.which('cupsfilter')):
+			self.skipTest("needs Brother's fax PPD and cupsfilter")
+		self.ppd = PPD
+
+	def send_options(self):
+		with mock.patch.object(faxing.subprocess, 'run',
+								return_value = mock.Mock(returncode = 0,
+														stdout = '')) as run:
+			faxing.send(self.two_pages, '13155551234', 'Renderer')
+		args = run.call_args[0][0]
+		options = []
+		for i, arg in enumerate(args):
+			if arg == '-o':
+				options += ['-o', args[i + 1]]
+		return options
+
+	def test_ghostscript_makes_the_postscript(self):
+		result = subprocess.run(["cupsfilter", "-p", self.ppd,
+								"-m", "application/vnd.cups-postscript"]
+								+ self.send_options() + [self.two_pages],
+								stdout = subprocess.DEVNULL,
+								stderr = subprocess.PIPE, text = True,
+								timeout = 120)
+		self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+		self.assertEqual(re.findall(r'Running command line for (\w+)',
+									result.stderr), ['gs'])
 
 
 class FaxDialogTest(PdfTestCase):

@@ -87,11 +87,13 @@ def send (pdf_path, number, title):
 		# no-hold: the queue holds every job that arrives without a number so
 		# that fax_queue can ask for one, and this one already has it.
 		# pdftops-renderer=gs: CUPS turns the pdf into the PostScript Brother's
-		# filter reads, and poppler's pdftops, its default, cut the end off a
-		# Type 1 font Firefox had embedded ("cleart" for cleartomark). The
-		# Ghostscript inside Brother's filter stopped there, and the filter
-		# sent the error message on as the fax, so the machine printed it.
-		# Ghostscript writes that PostScript whole
+		# filter reads. It uses Ghostscript for most printers, but switches to
+		# poppler's pdftops for any whose PPD names Brother as the maker -
+		# every Brother fax driver, on every computer, not a setting here -
+		# and pdftops cut the end off a Type 1 font Firefox had embedded
+		# ("cleart" for cleartomark). The Ghostscript inside Brother's filter
+		# stopped there, and the filter sent the error message on as the fax,
+		# so the machine printed it. Ghostscript writes that PostScript whole
 		result = subprocess.run(["lp", "-d", FAX_QUEUE, "-t", title,
 								"-o", "fax-number=" + number,
 								"-o", "Quality=FINE",
