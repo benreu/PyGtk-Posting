@@ -35,7 +35,7 @@ next time it opens.'''
 
 from gi.repository import Gtk, GLib
 import cups
-import os, subprocess, tempfile, traceback
+import atexit, os, shutil, subprocess, tempfile, traceback
 import faxing
 
 POLL_SECONDS = 2
@@ -99,37 +99,51 @@ def fetch_pdf (conn, job_id, printer_uri, directory):
 	if attrs.get('page-set') in ('odd', 'even'):
 		options += ['-o', 'page-set=' + attrs['page-set']]
 	parts = []
-	for number in range(1, (attrs.get('number-of-documents') or 1) + 1):
-		document = conn.getDocument(printer_uri, job_id, number)
-		part = os.path.join(directory, "%s_%s.pdf" % (job_id, number))
-		try:
-			with open(part, 'wb') as out:
-				result = subprocess.run(["cupsfilter", "-p", PPD,
+	path = os.path.join(directory, "%s.pdf" % job_id)
+	try:
+		for number in range(1, (attrs.get('number-of-documents') or 1) + 1):
+			document = conn.getDocument(printer_uri, job_id, number)
+			part = os.path.join(directory, "%s_%s.pdf" % (job_id, number))
+			parts.append(part) # before it is opened, so a failure removes it
+			try:
+				with open(part, 'wb') as out:
+					result = subprocess.run(["cupsfilter", "-p", PPD,
 										"-i", document['document-format'],
 										"-m", "application/vnd.cups-pdf"]
 										+ options + [document['file']],
 										stdout = out, stderr = subprocess.PIPE,
 										text = True, timeout = 120)
-		finally:
-			os.remove(document['file'])
-		if result.returncode != 0:
-			errors = [line for line in result.stderr.splitlines()
-						if line.startswith('ERROR')]
-			raise faxing.FaxError("The %s document could not be converted:\n%s"
+			finally:
+				os.remove(document['file'])
+			if result.returncode != 0:
+				errors = [line for line in result.stderr.splitlines()
+							if line.startswith('ERROR')]
+				raise faxing.FaxError("The %s document could not be "
+									"converted:\n%s"
 									% (document['document-format'],
 									'\n'.join(errors[-3:])))
-		parts.append(part)
-	path = os.path.join(directory, "%s.pdf" % job_id)
-	if len(parts) == 1:
-		os.rename(parts[0], path)
-	else:
-		result = subprocess.run(["pdfunite"] + parts + [path],
-								capture_output = True, text = True)
+		if len(parts) == 1:
+			os.rename(parts[0], path)
+		else:
+			result = subprocess.run(["pdfunite"] + parts + [path],
+									capture_output = True, text = True)
+			if result.returncode != 0:
+				raise faxing.FaxError(result.stderr.strip())
+	except BaseException:
+		# the job is reported and left in the queue, so nothing made of it
+		# here is any use
+		remove_file(path)
+		raise
+	finally:
 		for part in parts:
-			os.remove(part)
-		if result.returncode != 0:
-			raise faxing.FaxError(result.stderr.strip())
+			remove_file(part)
 	return path, title
+
+def remove_file (path):
+	try:
+		os.remove(path)
+	except FileNotFoundError:
+		pass
 
 
 class Watcher:
@@ -140,6 +154,9 @@ class Watcher:
 		self.seen = set() # added or reported already, never handled twice
 		self.gui = None # the Send fax window collecting the jobs
 		self.directory = tempfile.mkdtemp(prefix = "posting_fax_jobs_")
+		# the pdfs of jobs still listed when Posting closes go with it: the
+		# jobs stay held, and the next Posting fetches them again
+		atexit.register(shutil.rmtree, self.directory, True)
 
 	def start (self):
 		GLib.timeout_add_seconds(POLL_SECONDS, self.poll)

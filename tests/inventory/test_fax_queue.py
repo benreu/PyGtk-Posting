@@ -312,6 +312,46 @@ class FaxQueueTest(harness.DBTestCase):
 		self.assertIsNone(self.watcher.gui)
 		self.assertEqual(self.conn.canceled, []) # left for the user
 
+	def test_a_print_that_cannot_be_converted_leaves_no_files(self):
+		'''the first document converted, the second not: neither the first
+		part nor the empty second one is left behind'''
+		unknown = os.path.join(self.directory, 'unknown.bin')
+		with open(unknown, 'w') as f:
+			f.write('not a document')
+		self.conn.hold(5, [(self.manual, 'application/pdf'),
+							(unknown, 'application/x-not-a-format')])
+		self.watcher.poll()
+		self.assertIn('could not be converted', self.message.call_args[0][2])
+		self.assertEqual(os.listdir(self.watcher.directory), [])
+
+	def test_a_document_that_cannot_be_fetched_leaves_no_files(self):
+		self.conn.hold(5, [(self.manual, 'application/pdf')] * 2)
+		fetch = self.conn.getDocument
+		def second_fails(printer_uri, job_id, number):
+			if number == 2:
+				raise cups.IPPError(cups.IPP_NOT_FOUND, 'Not Found')
+			return fetch(printer_uri, job_id, number)
+		with mock.patch.object(self.conn, 'getDocument',
+								side_effect = second_fails):
+			self.watcher.poll()
+		self.assertIn('BRFAX-5', self.message.call_args[0][2])
+		self.assertEqual(os.listdir(self.watcher.directory), [])
+
+	def test_two_documents_leave_only_their_one_pdf(self):
+		self.conn.hold(5, [(self.manual, 'application/pdf')] * 2)
+		self.watcher.poll()
+		self.assertEqual(self.rows()[0][1], 6)
+		self.assertEqual(os.listdir(self.watcher.directory), ['5.pdf'])
+
+	def test_the_directory_goes_when_posting_exits(self):
+		with mock.patch.object(fax_queue.atexit, 'register') as register:
+			watcher = fax_queue.Watcher()
+		register.assert_called_once_with(shutil.rmtree, watcher.directory,
+											True)
+		function, *args = register.call_args[0]
+		function(*args)
+		self.assertFalse(os.path.exists(watcher.directory))
+
 	def test_a_closed_window_is_replaced_by_the_next_print(self):
 		self.hold_manual(5)
 		self.watcher.poll()
