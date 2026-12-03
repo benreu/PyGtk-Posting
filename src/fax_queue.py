@@ -80,6 +80,26 @@ def page_ranges (value):
 		value = [value]
 	return ','.join('%d-%d' % pair for pair in value)
 
+def convert (document, options, part):
+	'''a fetched document as a Letter pdf at part, by the filters CUPS itself
+	would use; the fetched copy is removed either way'''
+	try:
+		with open(part, 'wb') as out:
+			result = subprocess.run(["cupsfilter", "-p", PPD,
+									"-i", document['document-format'],
+									"-m", "application/vnd.cups-pdf"]
+									+ options + [document['file']],
+									stdout = out, stderr = subprocess.PIPE,
+									text = True, timeout = 120)
+	finally:
+		os.remove(document['file'])
+	if result.returncode != 0:
+		errors = [line for line in result.stderr.splitlines()
+					if line.startswith('ERROR')]
+		raise faxing.FaxError("The %s document could not be converted:\n%s"
+								% (document['document-format'],
+								'\n'.join(errors[-3:])))
+
 def fetch_pdf (conn, job_id, printer_uri, directory):
 	'''The held job's documents as one Letter pdf in directory, returning
 	(path, title). A program may send the whole file and leave page-ranges for
@@ -98,52 +118,27 @@ def fetch_pdf (conn, job_id, printer_uri, directory):
 		options += ['-o', 'page-ranges=' + ranges]
 	if attrs.get('page-set') in ('odd', 'even'):
 		options += ['-o', 'page-set=' + attrs['page-set']]
-	parts = []
 	path = os.path.join(directory, "%s.pdf" % job_id)
-	try:
+	# made in a directory of its own that goes with everything in it: if
+	# anything fails the job is reported and left in the queue, so nothing
+	# made of it here is any use
+	with tempfile.TemporaryDirectory(dir = directory) as work:
+		parts = []
 		for number in range(1, (attrs.get('number-of-documents') or 1) + 1):
 			document = conn.getDocument(printer_uri, job_id, number)
-			part = os.path.join(directory, "%s_%s.pdf" % (job_id, number))
-			parts.append(part) # before it is opened, so a failure removes it
-			try:
-				with open(part, 'wb') as out:
-					result = subprocess.run(["cupsfilter", "-p", PPD,
-										"-i", document['document-format'],
-										"-m", "application/vnd.cups-pdf"]
-										+ options + [document['file']],
-										stdout = out, stderr = subprocess.PIPE,
-										text = True, timeout = 120)
-			finally:
-				os.remove(document['file'])
-			if result.returncode != 0:
-				errors = [line for line in result.stderr.splitlines()
-							if line.startswith('ERROR')]
-				raise faxing.FaxError("The %s document could not be "
-									"converted:\n%s"
-									% (document['document-format'],
-									'\n'.join(errors[-3:])))
+			part = os.path.join(work, "%s.pdf" % number)
+			convert(document, options, part)
+			parts.append(part)
 		if len(parts) == 1:
-			os.rename(parts[0], path)
+			made = parts[0]
 		else:
-			result = subprocess.run(["pdfunite"] + parts + [path],
+			made = os.path.join(work, "all.pdf")
+			result = subprocess.run(["pdfunite"] + parts + [made],
 									capture_output = True, text = True)
 			if result.returncode != 0:
 				raise faxing.FaxError(result.stderr.strip())
-	except BaseException:
-		# the job is reported and left in the queue, so nothing made of it
-		# here is any use
-		remove_file(path)
-		raise
-	finally:
-		for part in parts:
-			remove_file(part)
+		os.replace(made, path)
 	return path, title
-
-def remove_file (path):
-	try:
-		os.remove(path)
-	except FileNotFoundError:
-		pass
 
 
 class Watcher:
@@ -156,7 +151,7 @@ class Watcher:
 		self.directory = tempfile.mkdtemp(prefix = "posting_fax_jobs_")
 		# the pdfs of jobs still listed when Posting closes go with it: the
 		# jobs stay held, and the next Posting fetches them again
-		atexit.register(shutil.rmtree, self.directory, True)
+		atexit.register(shutil.rmtree, self.directory, ignore_errors = True)
 
 	def start (self):
 		GLib.timeout_add_seconds(POLL_SECONDS, self.poll)
