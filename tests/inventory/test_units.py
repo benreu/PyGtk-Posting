@@ -426,7 +426,7 @@ class ProductEditUnitComboTest(DBTestCase):
 		self.DB.commit()
 		gui = self.open_editor()
 		gui.select_product(19)
-		with mock.patch.object(gui, 'save_product_terms_prices'), \
+		with mock.patch.object(gui.markup_prices, 'save'), \
 				mock.patch.object(gui.window, 'destroy'):
 			gui.save_clicked()
 		self.assertEqual(self.one("SELECT unit FROM products WHERE id = 19"),

@@ -20,7 +20,7 @@ class SaveFailureTest(DBTestCase):
 		gui.select_product(19)
 		gui.inventory_account = None # inventory_enabled requires an account
 		with mock.patch.object(gui, 'show_message') as show_message, \
-				mock.patch.object(gui, 'save_product_terms_prices') as save_terms, \
+				mock.patch.object(gui.markup_prices, 'save') as save_terms, \
 				mock.patch.object(gui.window, 'destroy') as destroy:
 			gui.get_object('spinbutton1').set_value(float(cost_before) + 5)
 			gui.save_clicked()
@@ -58,7 +58,7 @@ class TrackInventoryCheckboxTest(DBTestCase):
 		self.box = self.gui.get_object('inventory_enabled_checkbutton')
 
 	def save(self):
-		with mock.patch.object(self.gui, 'save_product_terms_prices'), \
+		with mock.patch.object(self.gui.markup_prices, 'save'), \
 				mock.patch.object(self.gui.window, 'destroy'):
 			self.gui.save_clicked()
 
