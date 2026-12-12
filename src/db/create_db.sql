@@ -1122,30 +1122,43 @@ $BODY$
     END;
 $BODY$ 
 
+--CREATE FUNCTION public.process_invoice_product
+CREATE FUNCTION public.process_invoice_product(_product_id bigint, _invoice_id bigint, OUT invoice_item_id bigint) RETURNS bigint
+    LANGUAGE plpgsql
+    AS
+$BODY$
+    DECLARE _tax_rate_id BIGINT;
+    BEGIN
+    SELECT tax_rate_id INTO _tax_rate_id FROM products WHERE id = _product_id;
+        UPDATE invoice_items SET qty = qty + 1
+        WHERE (invoice_id, product_id, canceled) = (_invoice_id, _product_id, FALSE) RETURNING id INTO invoice_item_id;
+        IF invoice_item_id IS NULL THEN
+            UPDATE invoice_items SET (qty, canceled) = (1, FALSE)
+            WHERE id = (SELECT id FROM invoice_items
+                WHERE (invoice_id, product_id, canceled) = (_invoice_id, _product_id, TRUE)
+                ORDER BY id LIMIT 1) RETURNING id INTO invoice_item_id;
+        END IF;
+        IF invoice_item_id IS NULL THEN
+            INSERT INTO invoice_items (invoice_id, product_id, tax_rate_id)
+            VALUES (_invoice_id, _product_id, _tax_rate_id) RETURNING id INTO invoice_item_id;
+        END IF;
+    RETURN;
+    END ;
+$BODY$
+
 --CREATE FUNCTION public.process_invoice_barcode
 CREATE FUNCTION public.process_invoice_barcode(_barcode character varying, _invoice_id bigint, OUT invoice_item_id bigint) RETURNS bigint
     LANGUAGE plpgsql
-    AS 
-$BODY$ 
-    DECLARE _product_id BIGINT; _tax_rate_id BIGINT; 
-    BEGIN 
-    SELECT id, tax_rate_id INTO _product_id, _tax_rate_id FROM products WHERE (barcode, deleted) = (_barcode, FALSE); 
-        IF FOUND THEN 
-            UPDATE invoice_items SET qty = qty + 1 
-            WHERE (invoice_id, product_id, canceled) = (_invoice_id, _product_id, FALSE) RETURNING id INTO invoice_item_id; 
-            IF invoice_item_id IS NULL THEN 
-                UPDATE invoice_items SET (qty, canceled) = (1, FALSE) 
-                WHERE id = (SELECT id FROM invoice_items 
-                    WHERE (invoice_id, product_id, canceled) = (_invoice_id, _product_id, TRUE) 
-                    ORDER BY id LIMIT 1) RETURNING id INTO invoice_item_id; 
-            END IF; 
-            IF invoice_item_id IS NULL THEN 
-                INSERT INTO invoice_items (invoice_id, product_id, tax_rate_id) 
-                VALUES (_invoice_id, _product_id, _tax_rate_id) RETURNING id INTO invoice_item_id; 
-            END IF; 
-        ELSE invoice_item_id = 0; 
-        END IF; 
-    RETURN; 
+    AS
+$BODY$
+    DECLARE _product_id BIGINT;
+    BEGIN
+    SELECT id INTO _product_id FROM products WHERE (barcode, deleted) = (_barcode, FALSE);
+        IF FOUND THEN
+            invoice_item_id = public.process_invoice_product(_product_id, _invoice_id);
+        ELSE invoice_item_id = 0;
+        END IF;
+    RETURN;
     END ;
 $BODY$
 

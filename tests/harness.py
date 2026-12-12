@@ -236,12 +236,18 @@ SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
 	('public', 'job_types', 'deleted'))
 """
 
+# 0.7.44, a function rather than a column, asked separately like the others
+SCAN_PRODUCT_SCHEMA_PROBE = """
+SELECT to_regprocedure('public.process_invoice_product(bigint, bigint)') IS NULL
+"""
+
 _conn = None
 _schema_pending = True # until asked; a copy that is behind pays the DDL per test
 _settings_schema_pending = True
 _gl_source_schema_pending = True
 _payment_adjustment_schema_pending = True
 _job_type_schema_pending = True
+_scan_product_schema_pending = True
 try:
 	_conn = connect()
 	# asked here, before FakeDB opens the savepoint every test rolls back to, so
@@ -257,6 +263,8 @@ try:
 	_payment_adjustment_schema_pending = _probe.fetchone()[0]
 	_probe.execute(JOB_TYPE_SCHEMA_PROBE)
 	_job_type_schema_pending = _probe.fetchone()[0]
+	_probe.execute(SCAN_PRODUCT_SCHEMA_PROBE)
+	_scan_product_schema_pending = _probe.fetchone()[0]
 	_probe.close()
 	_conn.rollback()
 	db_connection.DB = FakeDB(_conn)
@@ -576,6 +584,25 @@ ALTER TABLE public.job_types
 	ADD COLUMN IF NOT EXISTS deleted boolean NOT NULL DEFAULT False;
 """
 
+def minor_update_block (version):
+	'''the statement update_db_minor.sql ships for one version marker, so a
+	test cannot drift from what is actually applied to a database. execute_file
+	splits that file on a double dash, which is why a body may not contain one'''
+	path = os.path.join(constants.sql_dir, 'update_db_minor.sql')
+	with open(path) as sql_file:
+		commands = sql_file.read().split("--")
+	for command in commands:
+		if command.startswith(version):
+			assert "--" not in command, 'the block would be split in two'
+			return "--" + command # execute_file puts back what the split ate
+	raise AssertionError('no %s block in update_db_minor.sql' % version)
+
+# 0.7.44, process_invoice_product, see SCAN_PRODUCT_SCHEMA_PROBE. The invoice
+# window's scan box calls it, so any test that scans onto an invoice fails on a
+# copy that has not had the upgrade. Taken from update_db_minor.sql itself;
+# CREATE OR REPLACE FUNCTION locks no table
+PENDING_SCAN_PRODUCT_VERSION = '0.7.44'
+
 class DBTestCase(unittest.TestCase):
 	def setUp(self):
 		if _conn is None:
@@ -605,10 +632,13 @@ class DBTestCase(unittest.TestCase):
 			self.cursor.execute(PENDING_PAYMENT_ADJUSTMENT_SCHEMA)
 		if _job_type_schema_pending:
 			self.cursor.execute(PENDING_JOB_TYPE_SCHEMA)
+		if _scan_product_schema_pending:
+			self.cursor.execute(minor_update_block(PENDING_SCAN_PRODUCT_VERSION))
 		if _schema_pending or _settings_schema_pending \
 							or _gl_source_schema_pending \
 							or _payment_adjustment_schema_pending \
-							or _job_type_schema_pending:
+							or _job_type_schema_pending \
+							or _scan_product_schema_pending:
 			# move the savepoint past the DDL. FakeDB.rollback () returns to
 			# test_sp, which was taken at import, so a window doing the usual
 			# DB.rollback () after a read would otherwise undo the columns just

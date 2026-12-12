@@ -104,6 +104,8 @@ class InvoiceGUI:
 		self.customer_store = self.builder.get_object('customer_store')
 		self.product_store = self.builder.get_object('product_store')
 		self.barcodes_not_found_store = self.builder.get_object('barcodes_not_found_store')
+		self.scan_choices = [] # codes on several products, waiting to be asked about
+		self.choosing_scan = False # True while one of them is being asked about
 		product_completion = self.builder.get_object('product_completion')
 		product_completion.set_match_func(self.product_match_func)
 		customer_completion = self.builder.get_object('customer_completion')
@@ -243,33 +245,17 @@ class InvoiceGUI:
 		barcode = entry.get_text()
 		if barcode == "":
 			return # blank barcode
-		cursor = DB.cursor()
-		cursor.execute("SELECT id FROM products "
-							"WHERE (barcode, deleted) = "
-							"(%s, False)", (barcode,))
-		for row in cursor.fetchall():
-			product_id = row[0]
-			break
-		else:
-			cursor.close()
-			DB.rollback()
-			return
-		cursor.close()
-		DB.rollback()
-		if event.get_state() & Gdk.ModifierType.SHIFT_MASK: #shift held down
-			for row in self.invoice_store:
-				if row[2] == product_id:
-					qty = str(Decimal(row[1]) - 1)
-					self.qty_edited (None, row.path, qty) # saves to the database
-					break
-			entry.select_region(0,-1)
-		elif event.get_state() & Gdk.ModifierType.CONTROL_MASK: #ctrl held down
+		if state & Gdk.ModifierType.SHIFT_MASK: #shift held down
+			self.scan_code (barcode, self.take_one_off)
+		elif state & Gdk.ModifierType.CONTROL_MASK: #ctrl held down
 			selection = self.builder.get_object('invoice_selection')
-			model, path = selection.get_selected_rows()
-			if path == []:
-				return
-			self.product_selected (product_id, path)
-			entry.select_region(0,-1)
+			model, paths = selection.get_selected_rows()
+			if paths == []:
+				return # no line to change, so nobody is asked which product
+			line_id = model[paths[0]][0]
+			self.scan_code (barcode, lambda product_id:
+							self.change_line_product (line_id, product_id))
+		entry.select_region(0,-1)
 
 	def barcode_entry_activate (self, entry):
 		self.check_invoice_id()
@@ -277,24 +263,113 @@ class InvoiceGUI:
 		entry.select_region(0,-1)
 		if barcode == "":
 			return # blank barcode
+		if not self.scan_code (barcode, self.add_scanned_product):
+			self.barcode_not_found (barcode)
+
+	def scanned_products (self, code):
+		'''(id, name, ext_name, vendors) of each product a scanned code names: the
+		product whose barcode it is, or else every product that has it as a
+		vendor's order number or barcode. Those are typed by hand, so capitals and
+		spaces around them do not count. The vendor join is the one the order
+		numbers window shows, so a row hidden there is not found here either.'''
 		cursor = DB.cursor()
-		cursor.execute("SELECT process_invoice_barcode(%s, %s)", 
-							(barcode, self.invoice_id))
+		cursor.execute("SELECT id, name, ext_name, '' FROM products "
+							"WHERE (barcode, deleted) = (%s, False)", (code,))
+		products = cursor.fetchall()
+		if products == []:
+			cursor.execute("SELECT p.id, p.name, p.ext_name, "
+								"string_agg(DISTINCT c.name, ', ') "
+								"FROM vendor_product_numbers AS vpn "
+								"JOIN products AS p ON p.id = vpn.product_id "
+								"JOIN contacts AS c ON c.id = vpn.vendor_id "
+									"AND c.vendor = True "
+								"WHERE (vpn.deleted, p.deleted) = (False, False) "
+								"AND trim(%(code)s) != '' "
+								"AND lower(trim(%(code)s)) IN "
+									"(lower(trim(vpn.vendor_sku)), "
+									"lower(trim(vpn.vendor_barcode))) "
+								"GROUP BY p.id, p.name, p.ext_name "
+								"ORDER BY p.name, p.ext_name", {'code': code})
+			products = cursor.fetchall()
+		cursor.close()
+		DB.rollback()
+		return products
+
+	def scan_code (self, code, use_product):
+		'''Hand the id of the product a scanned code names to use_product, and
+		return False when it names none. A code on several products asks which
+		was meant. That question has a scan box of its own so scanning can go on
+		while it is open; a code scanned there that needs asking about as well
+		waits its turn, and is asked as soon as the open question is answered.'''
+		products = self.scanned_products (code)
+		if products == []:
+			return False
+		if len(products) == 1:
+			use_product (products[0][0])
+			return True
+		self.scan_choices.append((code, products, use_product))
+		if self.choosing_scan:
+			return True # asked once the open question is answered
+		self.choosing_scan = True
+		try:
+			while self.scan_choices != []:
+				code, products, use_product = self.scan_choices.pop(0)
+				product_id = self.choose_scanned_product (code, products)
+				if product_id is not None:
+					use_product (product_id)
+		finally:
+			self.choosing_scan = False
+			self.scan_choices.clear() # only left over if one of them raised
+		return True
+
+	def choose_scanned_product (self, code, products):
+		'''ask which of the products a scanned code meant: its id, or None'''
+		store = self.builder.get_object('scan_choice_store')
+		store.clear()
+		for row in products:
+			store.append(list(row))
+		self.builder.get_object('scan_choice_label').set_text(
+					"%s is on more than one product. Which one did you mean?"
+					% code.strip())
+		selection = self.builder.get_object('scan_choice_selection')
+		selection.select_path(Gtk.TreePath(0))
+		entry = self.builder.get_object('scan_choice_entry')
+		entry.set_text('')
+		entry.grab_focus() # where a scanner's next code has to land
+		dialog = self.builder.get_object('scan_choice_dialog')
+		response = dialog.run()
+		dialog.hide()
+		if response != Gtk.ResponseType.OK:
+			return None
+		model, iter_ = selection.get_selected()
+		if iter_ is None:
+			return None
+		return model[iter_][0]
+
+	def scan_choice_row_activated (self, treeview, path, column):
+		self.builder.get_object('scan_choice_dialog').response(Gtk.ResponseType.OK)
+
+	def scan_choice_treeview_key_pressed (self, treeview, event):
+		'''A scan typed into the product list would end on Enter and pick the
+		highlighted product, so typing there starts a scan in the scan box'''
+		if event.get_state() & (Gdk.ModifierType.CONTROL_MASK |
+								Gdk.ModifierType.MOD1_MASK):
+			return False
+		character = Gdk.keyval_to_unicode(event.keyval)
+		if character == 0 or not chr(character).isprintable():
+			return False # arrows, Enter (13) and the like still work the list
+		entry = self.builder.get_object('scan_choice_entry')
+		entry.grab_focus_without_selecting()
+		entry.set_text(chr(character)) # a new scan replaces the last one
+		entry.set_position(-1)
+		return True
+
+	def add_scanned_product (self, product_id):
+		'''one more of the product, on its existing line if it has one'''
+		cursor = DB.cursor()
+		cursor.execute("SELECT process_invoice_product(%s, %s)",
+							(product_id, self.invoice_id))
 		row_id = cursor.fetchone()[0]
-		DB.commit()
-		if row_id == 0:            #barcode not found
-			cursor.close()
-			for not_found_row in self.barcodes_not_found_store:
-				if not_found_row[2] == barcode:
-					not_found_row[1] += 1
-					break
-			else:
-				self.barcodes_not_found_store.append([0, 1, barcode])
-			self.builder.get_object('barcode_error_entry').grab_focus()
-			barcode_error_dialog = self.builder.get_object('barcode_error_dialog')
-			barcode_error_dialog.run()
-			barcode_error_dialog.hide()
-			return
 		tax_rate_id = self.builder.get_object('tax_exemption_combo').get_active_id()
 		cursor.execute("UPDATE invoice_items SET (price, tax_rate_id) = "
 						"(customer_product_price(%s, product_id), %s) "
@@ -310,6 +385,34 @@ class InvoiceGUI:
 				treeview.set_cursor(row.path, c, False)
 				break
 		self.resync_posted_invoice ()
+
+	def take_one_off (self, product_id):
+		'''one fewer on the product's line, a scan's shift+enter'''
+		for row in self.invoice_store:
+			if row[2] == product_id:
+				qty = str(Decimal(row[1]) - 1)
+				self.qty_edited (None, row.path, qty) # saves to the database
+				break
+
+	def change_line_product (self, line_id, product_id):
+		'''a scan's ctrl+enter; found by id, because a scan made while the
+		product was being chosen reloads the lines'''
+		for row in self.invoice_store:
+			if row[0] == line_id:
+				self.product_selected (product_id, row.path)
+				break
+
+	def barcode_not_found (self, barcode):
+		for not_found_row in self.barcodes_not_found_store:
+			if not_found_row[2] == barcode:
+				not_found_row[1] += 1
+				break
+		else:
+			self.barcodes_not_found_store.append([0, 1, barcode])
+		self.builder.get_object('barcode_error_entry').grab_focus()
+		barcode_error_dialog = self.builder.get_object('barcode_error_dialog')
+		barcode_error_dialog.run()
+		barcode_error_dialog.hide()
 
 	def import_time_clock_window(self, widget):
 		self.check_invoice_id ()

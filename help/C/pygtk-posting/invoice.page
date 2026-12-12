@@ -84,15 +84,29 @@
   <section id="barcode">
   <title>Scanning barcodes</title>
   <p>Scan into the <gui>Scan barcode</gui> box below the lines. Each scan adds
-  one of the product, on its existing line if it already has one. Barcodes
+  one of the product, on its existing line if it already has one. Codes
   that match no product are collected in the <gui>Barcode error!</gui>
   window, with how many times each was scanned.</p>
+  <p>The box also takes a vendor's order number, or the vendor barcode, from
+  the product's <link xref="products#order_numbers">order numbers</link>, so
+  you can scan a vendor's package or type in their part number. Capitals and
+  spaces before or after it make no difference. The product's own barcode is
+  tried first; an order number is only looked up when no product has that
+  barcode.</p>
+  <p>Some order numbers are on more than one product. Scanning one of those
+  opens <gui>Which product?</gui>, which lists them with their vendors. Pick
+  one and click <gui>Add</gui>, or double-click it; <gui>Cancel</gui> adds
+  nothing. You don't have to stop scanning while it is open: it has a
+  <gui>Scan barcode</gui> box of its own, and what you scan there goes on the
+  invoice as usual. If another of those codes is scanned meanwhile, the window
+  asks about it next.</p>
   <list>
     <item><p><keyseq><key>Shift</key><key>Enter</key></keyseq> after a scan
     takes one off that product's line instead.</p></item>
     <item><p><keyseq><key>Ctrl</key><key>Enter</key></keyseq> after a scan
     changes the selected line to that product.</p></item>
   </list>
+  <p>Both work with order numbers too.</p>
   </section>
 
   <section id="serial_numbers">

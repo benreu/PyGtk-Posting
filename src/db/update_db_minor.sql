@@ -1797,3 +1797,47 @@ UPDATE public.gl_transactions AS gt
 	WHERE gt.id = ge.gl_transaction_id
 		AND gt.contact_id = lp.loan_id
 		AND gt.contact_id <> lp.contact_id;
+
+--0.7.44 CREATE FUNCTION public.process_invoice_product
+/* The invoice's barcode box also takes a vendor's order number, and one order
+   number can be on several products, so the window works out which product was
+   meant (asking when it has to) and this puts it on the invoice. The line logic
+   is the one process_invoice_barcode had since 0.7.17, moved here unchanged;
+   process_invoice_barcode now only finds the product by its barcode and hands
+   it on, so there is a single copy of how a scan lands on a line. */
+CREATE OR REPLACE FUNCTION public.process_invoice_product(_product_id bigint, _invoice_id bigint, OUT invoice_item_id bigint) RETURNS bigint
+    LANGUAGE plpgsql
+    AS 
+$BODY$ 
+    DECLARE _tax_rate_id BIGINT; 
+    BEGIN 
+    SELECT tax_rate_id INTO _tax_rate_id FROM products WHERE id = _product_id; 
+        UPDATE invoice_items SET qty = qty + 1 
+        WHERE (invoice_id, product_id, canceled) = (_invoice_id, _product_id, FALSE) RETURNING id INTO invoice_item_id; 
+        IF invoice_item_id IS NULL THEN 
+            UPDATE invoice_items SET (qty, canceled) = (1, FALSE) 
+            WHERE id = (SELECT id FROM invoice_items 
+                WHERE (invoice_id, product_id, canceled) = (_invoice_id, _product_id, TRUE) 
+                ORDER BY id LIMIT 1) RETURNING id INTO invoice_item_id; 
+        END IF; 
+        IF invoice_item_id IS NULL THEN 
+            INSERT INTO invoice_items (invoice_id, product_id, tax_rate_id) 
+            VALUES (_invoice_id, _product_id, _tax_rate_id) RETURNING id INTO invoice_item_id; 
+        END IF; 
+    RETURN; 
+    END ;
+$BODY$;
+CREATE OR REPLACE FUNCTION public.process_invoice_barcode(_barcode character varying, _invoice_id bigint, OUT invoice_item_id bigint) RETURNS bigint
+    LANGUAGE plpgsql
+    AS 
+$BODY$ 
+    DECLARE _product_id BIGINT; 
+    BEGIN 
+    SELECT id INTO _product_id FROM products WHERE (barcode, deleted) = (_barcode, FALSE); 
+        IF FOUND THEN 
+            invoice_item_id = public.process_invoice_product(_product_id, _invoice_id); 
+        ELSE invoice_item_id = 0; 
+        END IF; 
+    RETURN; 
+    END ;
+$BODY$ 
