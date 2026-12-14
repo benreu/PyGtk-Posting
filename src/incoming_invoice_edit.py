@@ -76,7 +76,10 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		user_manual.bind_f1(self.window, "incoming_invoice_edit")
 		self.window.show_all()
 		self.file_data = None
-		
+		# gl_entries ids of expense rows removed from the list; saving keeps
+		# each entry, at 0.00, so the ledger still shows it was posted
+		self.deleted_row_ids = list()
+
 		self.populate_incoming_invoice ()
 		DB.rollback()
 
@@ -202,6 +205,9 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		model, path = selection.get_selected_rows()
 		if path != []:
 			tree_iter = model.get_iter(path)
+			row_id = model[tree_iter][0]
+			if row_id != 0: # 0 is a row added here, not yet in the ledger
+				self.deleted_row_ids.append(row_id)
 			self.expense_percentage_store.remove(tree_iter)
 		self.add_expense_totals ()
 
@@ -285,10 +291,8 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		if self.date == None:
 			payment_button.set_label('No date selected')
 			return
+		# a 0.00 amount is allowed here; save_edits_clicked asks to confirm it
 		invoice_amount = Decimal(self.get_object('spinbutton1').get_text())
-		if invoice_amount == 0.00:
-			payment_button.set_label('No invoice amount')
-			return
 		payment_amount = Decimal('0.00')
 		for row in self.expense_percentage_store:
 			payment_amount += Decimal(row[3])
@@ -305,6 +309,24 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			payment_button.set_sensitive(True)
 		else:
 			payment_button.set_label('No payment account selected')
+
+	def zero_amount_accepted (self):
+		total = Decimal(self.get_object('spinbutton1').get_text())
+		if total != Decimal('0.00'):
+			return True
+		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.WARNING,
+									buttons = Gtk.ButtonsType.NONE,
+									transient_for = self.window,
+									text = "The invoice amount is 0.00")
+		dialog.format_secondary_text("Saving leaves this invoice and its "
+									"payment in the ledger with no amount. "
+									"Save it at 0.00?")
+		dialog.add_buttons(	"Cancel", Gtk.ResponseType.CANCEL,
+							"Save at 0.00", Gtk.ResponseType.ACCEPT)
+		dialog.set_default_response(Gtk.ResponseType.CANCEL)
+		response = dialog.run()
+		dialog.destroy()
+		return response == Gtk.ResponseType.ACCEPT
 
 	def reconciled_edit_accepted (self):
 		c = DB.cursor()
@@ -326,6 +348,8 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		return True
 
 	def save_edits_clicked (self, button):
+		if self.zero_amount_accepted () == False:
+			return
 		if self.reconciled_edit_accepted () == False:
 			return
 		c = DB.cursor()
@@ -365,11 +389,31 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			amount = row[3]
 			account = row[4]
 			remark = row[7]
+			if row_id == 0: # added here: post it the way transactor.expense does
+				c.execute("WITH cte AS "
+								"(INSERT INTO gl_entries "
+								"(debit_account, amount, date_inserted, "
+								"gl_transaction_id) "
+								"SELECT %s, %s, %s, gl_transaction_id "
+								"FROM incoming_invoices WHERE id = %s "
+								"RETURNING id) "
+							"INSERT INTO incoming_invoices_gl_entry_expenses_ids "
+							"(gl_entry_expense_id, incoming_invoices_id, remark) "
+							"SELECT id, %s, %s FROM cte",
+							(account, amount, self.date, self.invoice_id,
+							self.invoice_id, remark))
+				continue
 			c.execute("UPDATE gl_entries SET (amount, date_inserted, "
 						"debit_account) = (%s, %s, %s) WHERE id = %s; "
 						"UPDATE incoming_invoices_gl_entry_expenses_ids "
 						"SET remark = %s WHERE gl_entry_expense_id = %s",
 						(amount, self.date, account, row_id, remark, row_id))
+		for row_id in self.deleted_row_ids:
+			# there is no cancelling a gl_entry, so a deleted row stays
+			# linked to the invoice at 0.00 rather than vanishing
+			c.execute("UPDATE gl_entries SET (amount, date_inserted) "
+						"= (0.00, %s) WHERE id = %s",
+						(self.date, row_id))
 		DB.commit()
 		c.close()
 		self.window.destroy()

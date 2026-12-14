@@ -29,4 +29,23 @@
   If the payment has already been reconciled on a bank or card statement, you
   are warned that saving changes that statement's totals.</p>
 
+  <p>An expense row you add is posted to the ledger when you save. A row you
+  delete is not removed from the ledger: its entry is kept at 0.00, so the
+  ledger still shows it was posted, and it is listed as a 0.00 row the next
+  time the invoice is opened.</p>
+
+  <p>An <gui>Amount</gui> of 0.00 can be saved, for a bill entered in error or
+  cancelled by the provider. Delete the expense rows or type 0.00 in each of
+  them, since the rows must still add up to the invoice amount. When you
+  click <gui>Save edits</gui> you are warned that the invoice and its payment
+  stay in the ledger with no amount, and nothing is saved unless you click
+  <gui>Save at 0.00</gui>.</p>
+
+  <note style="warning">
+    <p>Some older invoices were paid before payments were linked to their
+    invoices; <gui>with</gui> is blank when one of them opens. Saving does not
+    change such an invoice's payment, so do not change its amount here: the
+    ledger would be out of balance.</p>
+  </note>
+
 </page>
