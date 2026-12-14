@@ -18,6 +18,7 @@
 from gi.repository import Gtk, GLib, GObject
 import re
 from decimal import Decimal, ROUND_HALF_UP
+from money import to_cents, is_whole_cents, split_evenly
 from dateutils import DateTimeCalendar
 from check_writing import get_written_check_amount_text, get_check_number
 from db import transactor
@@ -217,12 +218,12 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			return
 		percentage = Decimal('100') / lines
 		invoice_amount = self.get_object('spinbutton1').get_text()
-		percent = Decimal(percentage) / Decimal('100')
-		split_amount = Decimal(invoice_amount) * percent
-		for row in self.expense_percentage_store:
+		# whole cents that add up to the amount, the odd cent on the top rows
+		amounts = split_evenly(invoice_amount, lines)
+		for row, amount in zip(self.expense_percentage_store, amounts):
 			row[1] = percentage
-			row[2] = split_amount
-			row[3] = str(split_amount)
+			row[2] = amount
+			row[3] = str(amount)
 		self.add_expense_totals ()
 
 	def invoice_spinbutton_changed (self, spinbutton):
@@ -238,7 +239,7 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		self.expense_percentage_store[path][1] = int(text)
 		invoice_amount = self.get_object('spinbutton1').get_text()
 		percent = Decimal(text) / Decimal('100')
-		split_amount = Decimal(invoice_amount) * percent
+		split_amount = to_cents(Decimal(invoice_amount) * percent)
 		self.expense_percentage_store[path][2] = split_amount
 		self.expense_percentage_store[path][3] = str(split_amount)
 		self.add_expense_totals ()
@@ -295,6 +296,11 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		invoice_amount = Decimal(self.get_object('spinbutton1').get_text())
 		payment_amount = Decimal('0.00')
 		for row in self.expense_percentage_store:
+			# two rows of 49.345 add up to 98.69 exactly, but are each
+			# stored as 49.35, posting 98.70
+			if not is_whole_cents(row[3]):
+				payment_button.set_label('Expense amounts must be whole cents')
+				return
 			payment_amount += Decimal(row[3])
 		if invoice_amount != payment_amount:
 			payment_button.set_label('Invoice amount does not match payment')

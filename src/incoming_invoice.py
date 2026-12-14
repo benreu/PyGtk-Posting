@@ -16,8 +16,8 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib, GObject
-import re
 from decimal import Decimal, ROUND_HALF_UP
+from money import to_cents, is_whole_cents, split_evenly
 from dateutils import DateTimeCalendar
 from check_writing import get_written_check_amount_text, get_check_number
 from db import transactor
@@ -174,11 +174,11 @@ class IncomingInvoiceGUI(Gtk.Builder):
 			return
 		percentage = Decimal('100') / lines
 		invoice_amount = self.get_object('spinbutton1').get_text()
-		percent = Decimal(percentage) / Decimal('100')
-		split_amount = Decimal(invoice_amount) * percent
-		for row in self.expense_percentage_store:
+		# whole cents that add up to the amount, the odd cent on the top rows
+		amounts = split_evenly(invoice_amount, lines)
+		for row, amount in zip(self.expense_percentage_store, amounts):
 			row[0] = percentage
-			row[1] = split_amount
+			row[1] = amount
 		self.add_expense_totals ()
 
 	def invoice_spinbutton_changed (self, spinbutton):
@@ -198,7 +198,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		invoice_amount = self.get_object('spinbutton1').get_text()
 		percent = Decimal(text) / Decimal('100')
 		split_amount = Decimal(invoice_amount) * percent
-		self.expense_percentage_store[path][1] = round(split_amount, 2)
+		self.expense_percentage_store[path][1] = to_cents(split_amount)
 		self.add_expense_totals ()
 
 	def add_expense_totals (self):
@@ -283,8 +283,14 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		if invoice_amount == 0.00:
 			self.set_button_message('No invoice amount')
 			return
-		text = self.get_object('entry4').get_text()
-		payment_amount = Decimal(re.sub("[^0-9.]", "", text))
+		# the rows themselves, not the formatted total: two rows of 49.345
+		# show $98.69 but are each stored as 49.35, posting 98.70
+		payment_amount = Decimal('0.00')
+		for row in self.expense_percentage_store:
+			if not is_whole_cents(row[1]):
+				self.set_button_message('Expense amounts must be whole cents')
+				return
+			payment_amount += row[1]
 		if invoice_amount != payment_amount:
 			self.set_button_message('Invoice amount does not match payment')
 			return

@@ -35,8 +35,9 @@
   time the invoice is opened.</p>
 
   <p>An <gui>Amount</gui> of 0.00 can be saved, for a bill entered in error or
-  cancelled by the provider. Delete the expense rows or type 0.00 in each of
-  them, since the rows must still add up to the invoice amount. When you
+  cancelled by the provider. Delete the expense rows, type 0.00 in each of
+  them or click the equalize button, since the rows must still add up to the
+  invoice amount. When you
   click <gui>Save edits</gui> you are warned that the invoice and its payment
   stay in the ledger with no amount, and nothing is saved unless you click
   <gui>Save at 0.00</gui>.</p>

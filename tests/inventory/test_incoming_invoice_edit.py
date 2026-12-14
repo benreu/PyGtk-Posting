@@ -191,5 +191,37 @@ class EditIncomingInvoiceRowsTest(DBTestCase):
 			self.power: (Decimal('0.00'), 'power')})
 		self.assertEqual(self.sides(), (Decimal('0.00'), Decimal('0.00')))
 
+	def test_equalize_saves_whole_cents_that_add_up(self):
+		self.set_total(98.69)
+		self.gui.equalize_amounts_clicked(None)
+		self.assertEqual([row[3] for row in self.store], ['49.35', '49.34'])
+		self.assertTrue(self.gui.get_object('button7').get_sensitive())
+		self.save()
+		self.assertEqual(sorted(a for a, r in self.expenses().values()),
+						[Decimal('49.34'), Decimal('49.35')])
+		self.assertEqual(self.sides(), (Decimal('98.69'), Decimal('98.69')))
+
+	def test_equalize_over_zero_shows_zeros(self):
+		self.set_total(0)
+		self.gui.add_percentage_row_clicked(None)
+		self.gui.equalize_amounts_clicked(None)
+		self.assertEqual([row[3] for row in self.store],
+						['0.00', '0.00', '0.00'])
+
+	def test_a_row_finer_than_a_cent_cannot_be_saved(self):
+		# what equalize used to leave: adds up to 30.00 exactly, yet the
+		# database would store 15.01 and 15.00
+		self.store[0][3] = '15.005'
+		self.store[1][3] = '14.995'
+		self.gui.check_if_all_entries_valid()
+		button = self.gui.get_object('button7')
+		self.assertFalse(button.get_sensitive())
+		self.assertEqual(button.get_label(), 'Expense amounts must be whole cents')
+
+	def test_a_typed_percent_is_rounded_to_the_cent(self):
+		self.set_total(98.69)
+		self.gui.percent_render_edited(None, '0', '50')
+		self.assertEqual(self.store[0][3], '49.35')
+
 if __name__ == '__main__':
 	unittest.main()

@@ -33,8 +33,10 @@
     row with the add button beside the list, type its <gui>Percent</gui> or
     <gui>Amount</gui>, choose its <gui>Expense Account</gui> and add a
     <gui>Remark</gui>. The equalize button splits the amount evenly over the
-    rows; right click a row and choose <gui>Balance this row</gui> to give it
-    whatever the other rows leave.</p></item>
+    rows in whole cents; a cent that does not divide evenly goes to the top
+    row, so 98.69 over two rows is 49.35 and 49.34. Right click a row and
+    choose <gui>Balance this row</gui> to give it whatever the other rows
+    leave.</p></item>
     <item><p>Pay it, as below.</p></item>
   </steps>
 
