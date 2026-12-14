@@ -22,7 +22,11 @@
   <steps>
     <item><p>Choose the bank account.</p></item>
     <item><p>Choose a reconcile date in <gui>Filter by reconcile date</gui>
-    to see one statement's transactions.</p></item>
+    to see one statement's transactions. It lists only the dates this account
+    was reconciled on. To find a date, type any part of it as it is shown: the
+    month, the day or the year, in any order. If you switch to an account
+    that was not reconciled on the chosen date, the filter goes back to
+    <gui>No filter</gui>.</p></item>
     <item><p>Choose how to list them: <gui>Single</gui> lines,
     <gui>Grouped</gui> by the date they were reconciled, or <gui>Linked</gui>,
     each with the other lines of its transaction beneath it.</p></item>

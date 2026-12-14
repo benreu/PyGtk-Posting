@@ -36,6 +36,7 @@ class BankStatementsGUI:
 		self.progressbar = self.builder.get_object('progressbar')
 
 		self.date_filter = ''
+		self.date_filter_id = '0'
 		self.account_number = None
 		self.bank_account_store = self.builder.get_object('bank_account_store')
 		cursor = DB.cursor()
@@ -43,28 +44,14 @@ class BankStatementsGUI:
 							"WHERE deposits = True")
 		for row in cursor.fetchall():
 			self.bank_account_store.append(row)
-		self.reconcile_date_store = self.builder.get_object('reconcile_date_store')
-		self.reconcile_date_store.append(['0', 'No filter'])
-		self.reconcile_date_store.append(['1', 'All reconciled'])
-		self.reconcile_date_store.append(['2', 'All unreconciled'])
-		cursor.execute("WITH bank_accounts AS "
-							"(SELECT number FROM gl_accounts "
-							"WHERE deposits = True) "
-							"SELECT date_reconciled::text AS date_sort, "
-							"format_date(date_reconciled) AS date_format "
-							"FROM gl_entries AS ge "
-							"WHERE (ge.debit_account IN "
-							"(SELECT number FROM bank_accounts) "
-							"OR ge.credit_account IN "
-							"(SELECT number FROM bank_accounts)) "
-							"AND date_reconciled IS NOT NULL "
-							"GROUP BY date_reconciled "
-							"ORDER BY date_sort")
-		for row in cursor.fetchall():
-			self.reconcile_date_store.append(row)
 		cursor.close()
-		self.builder.get_object('reconcile_date_combo').set_active(0)
 		DB.rollback()
+		# the reconcile dates come with the account, in populate_reconcile_dates
+		self.reconcile_date_store = self.builder.get_object('reconcile_date_store')
+		self.append_fixed_date_filters()
+		self.builder.get_object('reconcile_date_combo').set_active(0)
+		completion = self.builder.get_object('reconcile_date_completion')
+		completion.set_match_func(self.reconcile_date_match_func)
 		self.statement_store = self.builder.get_object('statement_store')
 
 		self.window = self.builder.get_object('window1')
@@ -78,6 +65,34 @@ class BankStatementsGUI:
 		
 	def help_clicked (self, menuitem):
 		user_manual.show("bank_statements", self.window)
+
+	def append_fixed_date_filters (self):
+		self.reconcile_date_store.append(['0', 'No filter'])
+		self.reconcile_date_store.append(['1', 'All reconciled'])
+		self.reconcile_date_store.append(['2', 'All unreconciled'])
+
+	def populate_reconcile_dates (self):
+		'''only the dates the chosen account was reconciled on, read off the
+		view the list itself is loaded from, so every date offered shows
+		something; the filter in use stays if this account has that date too'''
+		self.reconcile_date_store.clear()
+		self.append_fixed_date_filters()
+		c = DB.cursor()
+		c.execute("SELECT date_reconciled::text, "
+					"format_date(date_reconciled) "
+					"FROM bank_statement_report_view "
+					"WHERE date_reconciled IS NOT NULL "
+					"GROUP BY date_reconciled "
+					"ORDER BY date_reconciled")
+		for row in c.fetchall():
+			self.reconcile_date_store.append(row)
+		c.close()
+		DB.rollback()
+		# clearing the store left no active row, so either call emits changed
+		# and generate_date_filter records the filter now in use
+		combo = self.builder.get_object('reconcile_date_combo')
+		if not combo.set_active_id(self.date_filter_id):
+			combo.set_active(0)
 
 	def destroy (self, widget):
 		for handler in self.handler_ids:
@@ -123,12 +138,19 @@ class BankStatementsGUI:
 		from admin import edit_gl_entry
 		edit_gl_entry.EditGlEntryGUI(gl_entry_id)
 
+	def reconcile_date_match_func (self, completion, key, treeiter):
+		'''every word typed is somewhere in the date as shown, so the month or
+		the day finds it as well as the year'''
+		shown = self.reconcile_date_store[treeiter][1].lower()
+		for text in key.split():
+			if text not in shown:
+				return False # no match
+		return True # it's a hit!
+
 	def reconcile_date_match_selected (self, completion, model, treeiter):
-		date_filter = model[treeiter][0]
-		self.generate_date_filter (date_filter)
-		text = model[treeiter][1]
-		self.builder.get_object('reconcile_date_combo_entry').set_text(text)
-		self.populate_bank_statement_store()
+		# the completion shares the combo's store; typing left the combo with
+		# no active row, so this emits changed, which filters and loads
+		self.builder.get_object('reconcile_date_combo').set_active_iter(treeiter)
 		return True # do not update the combobox entry text by default
 
 	def reconcile_date_combo_changed (self, combobox):
@@ -141,6 +163,7 @@ class BankStatementsGUI:
 		self.populate_bank_statement_store()
 
 	def generate_date_filter (self, date_filter):
+		self.date_filter_id = date_filter
 		if date_filter == '0':
 			self.date_filter = ""
 		elif date_filter == '1':
@@ -159,6 +182,8 @@ class BankStatementsGUI:
 		account_number = combobox.get_active_id()
 		if account_number == None:
 			return
+		# load nothing while populate_reconcile_dates sets the date filter
+		self.account_number = None
 		c = DB.cursor()
 		c.execute("CREATE OR REPLACE TEMP VIEW "
 					"bank_statement_report_view AS "
@@ -184,6 +209,7 @@ class BankStatementsGUI:
 						, (account_number, account_number))
 		c.close()
 		DB.commit()
+		self.populate_reconcile_dates()
 		self.account_number = account_number
 		self.populate_bank_statement_store ()
 

@@ -36,9 +36,12 @@ class CreditCardHistoryGUI(Gtk.Builder):
 		self.progressbar = self.get_object('progressbar')
 
 		self.date_filter = ''
+		self.date_filter_id = '0'
 		self.account_number = None
 		self.populate_stores ()
 		self.statement_store = self.get_object('statement_store')
+		completion = self.get_object('reconcile_date_completion')
+		completion.set_match_func(self.reconcile_date_match_func)
 
 		self.handler_ids = list()
 		for connection in (("admin_changed", self.admin_changed), ):
@@ -58,28 +61,42 @@ class CreditCardHistoryGUI(Gtk.Builder):
 					"WHERE credit_card_account = True")
 		for row in c.fetchall():
 			c_c_store.append(row)
+		c.close()
+		DB.rollback()
+		# the reconcile dates come with the card, in populate_reconcile_dates
+		self.append_fixed_date_filters()
+		self.get_object('reconcile_date_combo').set_active(0)
+
+	def append_fixed_date_filters (self):
 		date_store = self.get_object('reconcile_date_store')
 		date_store.append(['0', 'No filter'])
 		date_store.append(['1', 'All reconciled'])
 		date_store.append(['2', 'All unreconciled'])
-		c.execute("WITH credit_card_accounts AS "
-					"(SELECT number FROM gl_accounts "
-					"WHERE credit_card_account = True) "
-					"SELECT date_reconciled::text AS date_sort, "
-					"format_date(date_reconciled) AS date_format "
-					"FROM gl_entries AS ge "
-					"WHERE (ge.debit_account IN "
-					"(SELECT number FROM credit_card_accounts) "
-					"OR ge.credit_account IN "
-					"(SELECT number FROM credit_card_accounts)) "
-					"AND date_reconciled IS NOT NULL "
+
+	def populate_reconcile_dates (self):
+		'''only the dates the chosen card was reconciled on, read off the view
+		the list itself is loaded from, so every date offered shows something;
+		the filter in use stays if this card has that date too'''
+		date_store = self.get_object('reconcile_date_store')
+		date_store.clear()
+		self.append_fixed_date_filters()
+		c = DB.cursor()
+		c.execute("SELECT date_reconciled::text, "
+					"format_date(date_reconciled) "
+					"FROM c_c_statement_report_view "
+					"WHERE date_reconciled IS NOT NULL "
 					"GROUP BY date_reconciled "
-					"ORDER BY date_sort")
+					"ORDER BY date_reconciled")
 		for row in c.fetchall():
 			date_store.append(row)
-		self.get_object('reconcile_date_combo').set_active(0)
+		c.close()
 		DB.rollback()
-		
+		# clearing the store left no active row, so either call emits changed
+		# and generate_date_filter records the filter now in use
+		combo = self.get_object('reconcile_date_combo')
+		if not combo.set_active_id(self.date_filter_id):
+			combo.set_active(0)
+
 	def destroy (self, widget):
 		for handler in self.handler_ids:
 			broadcaster.disconnect(handler)
@@ -167,12 +184,19 @@ class CreditCardHistoryGUI(Gtk.Builder):
 		from reports import report_hub
 		report_hub.ReportHubGUI(treeview)
 
+	def reconcile_date_match_func (self, completion, key, treeiter):
+		'''every word typed is somewhere in the date as shown, so the month or
+		the day finds it as well as the year'''
+		shown = completion.get_model()[treeiter][1].lower()
+		for text in key.split():
+			if text not in shown:
+				return False # no match
+		return True # it's a hit!
+
 	def reconcile_date_match_selected (self, completion, model, treeiter):
-		date_filter = model[treeiter][0]
-		self.generate_date_filter (date_filter)
-		text = model[treeiter][1]
-		self.get_object('reconcile_date_combo_entry').set_text(text)
-		self.populate_c_c_statement_store()
+		# the completion shares the combo's store; typing left the combo with
+		# no active row, so this emits changed, which filters and loads
+		self.get_object('reconcile_date_combo').set_active_iter(treeiter)
 		return True # do not update the combobox entry text by default
 
 	def reconcile_date_combo_changed (self, combobox):
@@ -185,6 +209,7 @@ class CreditCardHistoryGUI(Gtk.Builder):
 		self.populate_c_c_statement_store()
 
 	def generate_date_filter (self, date_filter):
+		self.date_filter_id = date_filter
 		if date_filter == '0':
 			self.date_filter = ""
 		elif date_filter == '1':
@@ -203,6 +228,8 @@ class CreditCardHistoryGUI(Gtk.Builder):
 		account_number = combobox.get_active_id()
 		if account_number == None:
 			return
+		# load nothing while populate_reconcile_dates sets the date filter
+		self.account_number = None
 		c = DB.cursor()
 		c.execute("CREATE OR REPLACE TEMP VIEW "
 					"c_c_statement_report_view AS "
@@ -228,6 +255,7 @@ class CreditCardHistoryGUI(Gtk.Builder):
 						, (account_number, account_number))
 		c.close()
 		DB.commit()
+		self.populate_reconcile_dates()
 		self.account_number = account_number
 		self.populate_c_c_statement_store ()
 

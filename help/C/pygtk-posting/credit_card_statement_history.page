@@ -21,6 +21,12 @@
   menu has <gui>Expand all</gui>, <gui>Collapse all</gui> and <gui>Report
   hub</gui>.</p>
 
+  <p><gui>Filter by reconcile date</gui> lists only the dates the chosen card
+  was reconciled on, so choose the card first. To find a date, type any part
+  of it as it is shown: the month, the day or the year, in any order. If you
+  switch to a card that was not reconciled on the chosen date, the filter goes
+  back to <gui>No filter</gui>.</p>
+
   <p>With <gui>Edit mode</gui> checked in the window menu, which asks for the
   administrator password, unchecking <gui>Reconciled</gui> on a line takes it
   back off its statement. Reconciling is only done in <link
