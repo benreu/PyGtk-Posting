@@ -31,7 +31,6 @@ PASSWORD_REFUSED = ('password authentication failed', 'no password supplied')
 DB = None
 DB_PROCESS_ID = 0
 db_name = None
-mobile = False
 broadcaster = None
 reconnect_status = None
 ACCOUNTS = None
@@ -54,22 +53,22 @@ def unconfigured(database):
 
 
 def _fetch_params(sqlite, row_id):
-	'''The connection settings, the mobile flag, and why there is no password
-	when there is none - which is said to the user when they are asked for it.
+	'''The connection settings, and why there is no password when there is
+	none - which is said to the user when they are asked for it.
 
 	The password comes from the login keyring. A plain text one still in
 	local_settings is one move_passwords_to_keyring could not move yet, and is
 	used as it always was. This blocks on a locked keyring: see credentials.py'''
 	cursor = sqlite.cursor()
 	if row_id == None:
-		rows = cursor.execute("SELECT host, port, user, password, db_name, mobile "
+		rows = cursor.execute("SELECT host, port, user, password, db_name "
 								"FROM postgres_conn")
 	else:
-		rows = cursor.execute("SELECT server, port, user, password, db_name, mobile "
+		rows = cursor.execute("SELECT server, port, user, password, db_name "
 								"FROM db_connections WHERE id = ?", (row_id,))
-	host = port = user = password = database = mobile = None
+	host = port = user = password = database = None
 	for row in rows:
-		host, port, user, password, database, mobile = row
+		host, port, user, password, database = row
 	cursor.close()
 	missing = None
 	if password in ('', 'None'):
@@ -94,7 +93,7 @@ def _fetch_params(sqlite, row_id):
 		'keepalives_interval': 10,
 		'keepalives_count': 3,
 	}
-	return params, mobile == 'True', missing
+	return params, missing
 
 
 def get_db_params(row_id):
@@ -259,7 +258,6 @@ class DBConnection:
 		self._lock = threading.Lock()
 		self._params = None
 		self.db_name = None
-		self.mobile = False
 		self._connect()
 
 	def _connect(self):
@@ -275,7 +273,7 @@ class DBConnection:
 		# no password given - none stored, or the keyring would not give it up -
 		# or a wrong one is asked for. psycopg2 leaves out a password of None, so
 		# a server that needs none, or a ~/.pgpass, is tried before asking
-		params, mobile, missing = get_db_params(self._row_id)
+		params, missing = get_db_params(self._row_id)
 		typed = None
 		while True:
 			try:
@@ -299,7 +297,6 @@ class DBConnection:
 				print("db_connection: %s\nThe password is kept for this session "
 						"only, and asked for again next time." % e)
 		self.db_name = params['dbname']
-		self.mobile = mobile
 		# kept so a reconnect, and background_connection(), dial the same server
 		# without re-reading the sqlite settings file or the keyring
 		self._params = params
@@ -869,7 +866,7 @@ class ReconnectStatusDialog:
 
 
 def connect(row_id):
-	global DB, db_name, mobile
+	global DB, db_name
 	try:
 		db = DBConnection(row_id)
 	except psycopg2.OperationalError as e:
@@ -878,7 +875,6 @@ def connect(row_id):
 		return False
 	DB = db
 	db_name = db.db_name
-	mobile = db.mobile
 	start_broadcaster()
 	import accounts
 	def _populate_accounts_safely():

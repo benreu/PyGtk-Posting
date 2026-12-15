@@ -59,10 +59,6 @@
   as another user, add the connection again with that user name, choose
   <gui>Set as default</gui> on the new one if it should open at start, and
   delete the old one.</p>
-  <p><gui>Mobile</gui> is meant for a connection over a slow link, so that less
-  data is loaded.</p>
-  <note><p>Checking <gui>Mobile</gui> on a new connection has no effect at
-  present.</p></note>
   </section>
 
   <section id="backup">

@@ -144,7 +144,9 @@ def create_apsw_tables(cursor):
 					"('1', 'name', 'localhost', '5432', "
 					"'postgres', 'None', 'None', 'False', 'False')")
 	# the password columns are kept, so an older Posting can still read this
-	# file, and hold '' for every connection whose password is in the keyring
+	# file, and hold '' for every connection whose password is in the keyring.
+	# The mobile columns are kept for the same reason and nothing reads them;
+	# what is saved is 0, the one value every older Posting takes for not mobile
 
 def update_apsw_tables(cursor):
 	cursor.execute("INSERT OR IGNORE INTO postgres_conn VALUES "

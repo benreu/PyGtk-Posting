@@ -111,11 +111,9 @@ class GUI:
 		store.clear()
 		for row in sqlite.cursor().execute("SELECT "
 											"id, name, server, port, user, "
-											"db_name, mobile "
+											"db_name "
 											"FROM db_connections"):
-			row_list = list(row)
-			row_list[6] = row[6] == 'True' 
-			store.append(row_list)
+			store.append(row)
 	
 	def retrieve_dbs(self):
 		db_name_store = self.builder.get_object('db_name_store')
@@ -165,7 +163,7 @@ class GUI:
 		sqlite = get_apsw_connection()
 		cursor = sqlite.cursor()
 		cursor.execute("UPDATE postgres_conn SET (host, port, user, password, db_name, mobile) = "
-						"(SELECT server, port, user, password, db_name, mobile FROM db_connections WHERE id = ?)", (row_id,))
+						"(SELECT server, port, user, password, db_name, 0 FROM db_connections WHERE id = ?)", (row_id,))
 		sqlite.close()
 
 	def open_connection_clicked (self, button):
@@ -210,8 +208,7 @@ class GUI:
 		the server can each take a while to answer.'''
 		def work ():
 			try:
-				params, mobile, missing = (
-							db_connection.saved_connection_params(row_id))
+				params, missing = db_connection.saved_connection_params(row_id)
 				if typed:
 					params['password'] = typed
 					missing = None
@@ -272,12 +269,11 @@ class GUI:
 		user = self.builder.get_object('username_entry').get_text()
 		password = self.builder.get_object('password_entry').get_text()
 		db_name = self.builder.get_object('database_combo_entry').get_text()
-		mobile = self.builder.get_object('mobile_checkbutton').get_active()
 		sqlite = get_apsw_connection()
 		sqlite.cursor().execute("INSERT INTO db_connections "
 								"(server, port, user, password, db_name, standard, mobile) "
-								"VALUES (?, ?, ?, '', ?, 'False', ?) ",
-								(host, port, user, db_name, mobile))
+								"VALUES (?, ?, ?, '', ?, 'False', 0) ",
+								(host, port, user, db_name))
 		self.keep_password(host, port, user, password)
 		self.populate_databases()
 		self.builder.get_object('notebook1').set_current_page(0)
@@ -357,7 +353,6 @@ class GUI:
 		user = self.builder.get_object('username_entry').get_text()
 		password = self.builder.get_object('password_entry').get_text()
 		db_name = self.builder.get_object("new_database_entry").get_text()
-		mobile = self.builder.get_object('mobile_checkbutton').get_active()
 		if db_name == "":
 			print ("No database name!")
 			self.status_update("No database name!")
@@ -399,8 +394,8 @@ class GUI:
 		sqlite = get_apsw_connection()
 		sqlite.cursor().execute("INSERT INTO db_connections "
 								"(server, port, user, password, db_name, standard, mobile) "
-								"VALUES (?, ?, ?, '', ?, 'False', ?)",
-								(host, port, user, db_name, mobile))
+								"VALUES (?, ?, ?, '', ?, 'False', 0)",
+								(host, port, user, db_name))
 		self.keep_password(host, port, user, password)
 		self.populate_databases()
 		self.builder.get_object('notebook1').set_current_page(0)

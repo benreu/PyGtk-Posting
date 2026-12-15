@@ -29,8 +29,6 @@
       <column type="gchararray"/>
       <!-- column-name database -->
       <column type="gchararray"/>
-      <!-- column-name mobile -->
-      <column type="gboolean"/>
     </columns>
   </object>
   <object class="GtkListStore" id="db_name_store">
@@ -155,19 +153,6 @@
                               <object class="GtkCellRendererText"/>
                               <attributes>
                                 <attribute name="text">5</attribute>
-                              </attributes>
-                            </child>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkTreeViewColumn">
-                            <property name="resizable">True</property>
-                            <property name="title" translatable="yes">Mobile</property>
-                            <property name="sort-column-id">6</property>
-                            <child>
-                              <object class="GtkCellRendererToggle"/>
-                              <attributes>
-                                <attribute name="active">6</attribute>
                               </attributes>
                             </child>
                           </object>
@@ -437,25 +422,11 @@
                             <property name="left-padding">5</property>
                             <property name="right-padding">5</property>
                             <child>
-                              <!-- n-columns=3 n-rows=3 -->
+                              <!-- n-columns=3 n-rows=2 -->
                               <object class="GtkGrid" id="database_grid">
                                 <property name="visible">True</property>
                                 <property name="sensitive">False</property>
                                 <property name="can-focus">False</property>
-                                <child>
-                                  <object class="GtkCheckButton" id="mobile_checkbutton">
-                                    <property name="label" translatable="yes">Mobile</property>
-                                    <property name="visible">True</property>
-                                    <property name="can-focus">True</property>
-                                    <property name="receives-default">False</property>
-                                    <property name="tooltip-text" translatable="yes">When a database is set to Mobile, less data will be used and the info may be less up-to-date</property>
-                                    <property name="draw-indicator">True</property>
-                                  </object>
-                                  <packing>
-                                    <property name="left-attach">1</property>
-                                    <property name="top-attach">0</property>
-                                  </packing>
-                                </child>
                                 <child>
                                   <object class="GtkLabel">
                                     <property name="visible">True</property>
@@ -464,7 +435,7 @@
                                   </object>
                                   <packing>
                                     <property name="left-attach">0</property>
-                                    <property name="top-attach">1</property>
+                                    <property name="top-attach">0</property>
                                   </packing>
                                 </child>
                                 <child>
@@ -478,7 +449,7 @@
                                   </object>
                                   <packing>
                                     <property name="left-attach">2</property>
-                                    <property name="top-attach">1</property>
+                                    <property name="top-attach">0</property>
                                   </packing>
                                 </child>
                                 <child>
@@ -489,7 +460,7 @@
                                   </object>
                                   <packing>
                                     <property name="left-attach">0</property>
-                                    <property name="top-attach">2</property>
+                                    <property name="top-attach">1</property>
                                   </packing>
                                 </child>
                                 <child>
@@ -499,7 +470,7 @@
                                   </object>
                                   <packing>
                                     <property name="left-attach">1</property>
-                                    <property name="top-attach">2</property>
+                                    <property name="top-attach">1</property>
                                   </packing>
                                 </child>
                                 <child>
@@ -514,7 +485,7 @@
                                   </object>
                                   <packing>
                                     <property name="left-attach">2</property>
-                                    <property name="top-attach">2</property>
+                                    <property name="top-attach">1</property>
                                   </packing>
                                 </child>
                                 <child>
@@ -534,14 +505,8 @@
                                   </object>
                                   <packing>
                                     <property name="left-attach">1</property>
-                                    <property name="top-attach">1</property>
+                                    <property name="top-attach">0</property>
                                   </packing>
-                                </child>
-                                <child>
-                                  <placeholder/>
-                                </child>
-                                <child>
-                                  <placeholder/>
                                 </child>
                               </object>
                             </child>

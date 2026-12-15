@@ -18,7 +18,7 @@
 import gi
 from gi.repository import Gtk, GLib, GObject, Gdk
 import os, re, psycopg2
-from db_connection import DB, db_name, broadcaster, mobile
+from db_connection import DB, db_name, broadcaster
 from constants import ui_directory, dev_mode, modules_dir
 import admin_utils
 import user_manual
@@ -100,18 +100,17 @@ class MainGUI :
 		from db import version
 		version.CheckVersion(self)
 		# avoid rollbacks during upgrade process by loading data afterwards
-		if mobile == False:
-			self.initial_load()
-			broadcaster.connect("invoices_changed", self.invoices_changed)
-			broadcaster.connect("purchase_orders_changed", self.purchase_orders_changed)
-			broadcaster.connect("job_sheets_changed", self.job_sheets_changed)
-			broadcaster.connect("documents_changed", self.documents_changed)
-			broadcaster.connect("loans_changed", self.loans_changed)
-			broadcaster.connect("resources_changed", self.resources_changed)
-			broadcaster.connect("reconnected", self.initial_load)
-			GLib.timeout_add_seconds(3600, self.check_date_reminders_timer)
-			self.start_fax_watcher ()
-			self.start_mail_watcher()
+		self.initial_load()
+		broadcaster.connect("invoices_changed", self.invoices_changed)
+		broadcaster.connect("purchase_orders_changed", self.purchase_orders_changed)
+		broadcaster.connect("job_sheets_changed", self.job_sheets_changed)
+		broadcaster.connect("documents_changed", self.documents_changed)
+		broadcaster.connect("loans_changed", self.loans_changed)
+		broadcaster.connect("resources_changed", self.resources_changed)
+		broadcaster.connect("reconnected", self.initial_load)
+		GLib.timeout_add_seconds(3600, self.check_date_reminders_timer)
+		self.start_fax_watcher ()
+		self.start_mail_watcher()
 
 	def start_fax_watcher (self):
 		'''jobs printed to the fax queue from any program are held there, and

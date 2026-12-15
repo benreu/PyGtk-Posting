@@ -121,14 +121,14 @@ class FetchParamsTest (KeyringTestCase):
 	def test_the_password_comes_from_the_keyring (self):
 		self.default('h', '5432', 'u', '')
 		self.secret.lookup_result = SECRET
-		params, mobile, missing = db_connection._fetch_params(self.sqlite, None)
+		params, missing = db_connection._fetch_params(self.sqlite, None)
 		self.assertEqual(params['password'], SECRET)
 		self.assertIsNone(missing)
 
 	def test_a_row_the_keyring_could_not_take_yet_still_works (self):
 		row_id = self.connection('h', '5432', 'u', 'legacy')
 		with mock.patch.object(credentials, 'password') as lookup:
-			params, mobile, missing = db_connection._fetch_params(self.sqlite,
+			params, missing = db_connection._fetch_params(self.sqlite,
 																	row_id)
 		self.assertEqual(params['password'], 'legacy')
 		self.assertFalse(lookup.called)
@@ -136,13 +136,13 @@ class FetchParamsTest (KeyringTestCase):
 	def test_nothing_stored_says_why (self):
 		self.default('h', '5432', 'u', '')
 		self.secret.lookup_result = None
-		params, mobile, missing = db_connection._fetch_params(self.sqlite, None)
+		params, missing = db_connection._fetch_params(self.sqlite, None)
 		self.assertIsNone(params['password'])
 		self.assertIn('saved on this computer', missing)
 
 	def test_the_placeholder_row_never_reaches_the_keyring (self):
 		with mock.patch.object(credentials, 'password') as lookup:
-			params, mobile, missing = db_connection._fetch_params(self.sqlite,
+			params, missing = db_connection._fetch_params(self.sqlite,
 																	None)
 		self.assertFalse(lookup.called)
 		self.assertIsNone(missing)
@@ -159,7 +159,7 @@ class FirstConnectTest (KeyringTestCase):
 		self.params = {'dbname': 'silrep', 'host': 'h', 'port': '5432',
 						'user': 'u', 'password': None}
 		self.start(mock.patch.object(db_connection, 'get_db_params',
-					side_effect = lambda row_id: (dict(self.params), False,
+					side_effect = lambda row_id: (dict(self.params),
 													self.MISSING)))
 		self.connect = self.start(mock.patch.object(db_connection.psycopg2,
 														'connect'))
@@ -307,6 +307,27 @@ class ConnectionsWindowTest (KeyringTestCase):
 			patch.start()
 			self.addCleanup(patch.stop)
 
+	def test_a_connection_saves_into_a_file_that_has_the_mobile_columns (self):
+		# they stay, for an older Posting, and allow no NULL
+		self.gui.keep_password = mock.Mock()
+		self.gui.builder.get_object.side_effect = lambda name: mock.Mock(
+									get_text = mock.Mock(return_value = name))
+		self.gui.save_connection_clicked(None)
+		saved = self.cursor.execute("SELECT server, db_name, mobile "
+							"FROM db_connections ORDER BY id DESC").fetchone()
+		self.assertEqual(saved, ('server_entry', 'database_combo_entry', 0))
+
+	def test_the_default_connection_is_no_longer_mobile (self):
+		row_id = self.connection('h', '5432', 'u', '', 'silrep')
+		self.cursor.execute("UPDATE db_connections SET mobile = 1")
+		self.cursor.execute("UPDATE postgres_conn SET mobile = 1")
+		self.gui.builder.get_object.return_value.get_selected.return_value = (
+														{'row': [row_id]}, 'row')
+		self.gui.set_default_clicked(None)
+		self.assertEqual(self.cursor.execute("SELECT host, db_name, mobile "
+							"FROM postgres_conn").fetchone(),
+							('h', 'silrep', 0))
+
 	def delete (self, row_id):
 		self.gui.forget_password = mock.Mock()
 		model = {'row': [row_id]}
@@ -376,7 +397,7 @@ class BackupConnectionTest (KeyringTestCase):
 
 	def click (self, db_name = 'silrep'):
 		row_id = self.connection('h', '5432', 'u', '', db_name)
-		model = {'row': [row_id, 'test', 'h', '5432', 'u', db_name, False]}
+		model = {'row': [row_id, 'test', 'h', '5432', 'u', db_name]}
 		self.gui.builder.get_object('database_selection'
 							).get_selected.return_value = (model, 'row')
 		self.gui.backup_connection_clicked(None)
