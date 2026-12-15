@@ -253,6 +253,7 @@ class DBConnection:
 		self._listeners = []
 		self._reconnecting = False
 		self._in_reconnect_call = False
+		self._collect_queued = False
 		# only ever held across the guard check-and-set in reconnect(), never across
 		# _pump(), which would deadlock as soon as the main loop re-enters reconnect()
 		self._lock = threading.Lock()
@@ -467,11 +468,35 @@ class DBConnection:
 			return
 		try:
 			self._real.rollback()
+			self._real.poll() # moves what came with the reply into notifies
 		except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
 			if is_connection_lost(e, self._real):
 				self.reconnect()
 				return
 			raise
+		# the server holds a notification back while a transaction is open and
+		# sends it with the reply that ends it, so the socket has nothing left
+		# to wake Broadcast.on_db_readable with. Unlike commit() this waits for
+		# the main loop: nearly every read ends in a rollback, the ones in the
+		# notification handlers included
+		if self._real.notifies and broadcaster is not None \
+									and not self._collect_queued:
+			self._collect_queued = True
+			GLib.idle_add(self._collect_notifies)
+
+	def _collect_notifies(self):
+		self._collect_queued = False
+		# handlers roll back when they have read, which would drop the row lock
+		# of a window that has started editing since. Its own commit or rollback
+		# comes back here
+		if self.in_transaction() == False and broadcaster is not None:
+			broadcaster.process_notifies()
+		return False
+
+	def in_transaction(self):
+		"or not connected, which is no better a time to read"
+		return self._reconnecting or self._real.get_transaction_status() != \
+								psycopg2.extensions.TRANSACTION_STATUS_IDLE
 
 	def __getattr__(self, name):
 		return getattr(self._real, name)
@@ -607,6 +632,7 @@ class Broadcast(GObject.GObject):
 		'inventory_counts_changed': (GObject.SignalFlags.RUN_FIRST, None, (int,)),
 		'mail_messages_changed': (GObject.SignalFlags.RUN_FIRST, None, ()),
 		'admin_changed': (GObject.SignalFlags.RUN_FIRST, None, (bool,)),
+		'reconnected': (GObject.SignalFlags.RUN_FIRST, None, ()),
 		'shutdown': (GObject.SignalFlags.RUN_FIRST, None, ())
 	}
 
@@ -614,6 +640,7 @@ class Broadcast(GObject.GObject):
 		global DB_PROCESS_ID
 		GObject.GObject.__init__(self)
 		self.io_watch_id = None
+		self.catch_up_id = None
 		self._add_io_watch()
 		self.connect("shutdown", self.on_shutdown)
 		self._listen()
@@ -660,6 +687,7 @@ class Broadcast(GObject.GObject):
 		global DB_PROCESS_ID
 		if event == 'disconnected':
 			self._remove_io_watch()
+			self._cancel_catch_up()
 			return
 		if event == 'connection_verified':
 			# the connection never actually dropped, so the server still holds our
@@ -674,9 +702,37 @@ class Broadcast(GObject.GObject):
 		self._add_io_watch()
 		self._listen()
 		DB_PROCESS_ID = DB.get_backend_pid()
+		# later, because this can be running inside the query of a window that
+		# found the connection dead, and that window is halfway through its work
+		self._cancel_catch_up()
+		self.catch_up_id = GLib.timeout_add(500, self._catch_up)
+
+	def _cancel_catch_up(self):
+		if self.catch_up_id is not None:
+			GLib.source_remove(self.catch_up_id)
+			self.catch_up_id = None
+
+	def _catch_up(self):
+		'''What changed while the connection was down was notified to nobody, so
+		everything that only reloads when told to is told to. The signals that
+		carry an id are left out: there is no id to give.'''
+		if DB.in_transaction():
+			return True # somebody is editing a row; look again shortly
+		self.catch_up_id = None
+		try:
+			ACCOUNTS.populate_accounts()
+		except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
+			print("db_connection: catch up: %s" % e)
+			return False # gone again, and the next reconnect starts this over
+		for signal in ('products_changed', 'contacts_changed',
+						'clock_entries_changed', 'mail_messages_changed',
+						'reconnected'):
+			self.emit(signal)
+		return False
 
 	def on_shutdown(self, broadcaster):
 		self._remove_io_watch()
+		self._cancel_catch_up()
 
 	def on_db_readable(self, source, condition):
 		# closed is 2 when the server dropped us and 1 after our own close(), and a

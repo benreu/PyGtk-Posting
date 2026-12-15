@@ -43,7 +43,7 @@ of them. Here each pass opens a fresh connection and closes it, so there is
 no socket to die between passes: that is the whole answer to what happens
 after the laptop sleeps.'''
 
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 from email import message_from_bytes, policy
 from email.utils import parseaddr, parsedate_to_datetime
 import email.errors, imaplib, re, ssl, threading
@@ -206,6 +206,13 @@ def body_text (raw):
 	return text[:BODY_TEXT_LIMIT]
 
 
+def on_metered_connection ():
+	'''whether the desktop has this network down as one that is paid for by the
+	byte, which is how most phone hotspots are recognized. The office
+	workstations read the same mail, so a laptop on the road need not'''
+	return Gio.NetworkMonitor.get_default().get_network_metered()
+
+
 class Watcher (object):
 	'''The timer, and the one pass it arms.
 
@@ -229,6 +236,8 @@ class Watcher (object):
 
 	def poll (self):
 		try:
+			if on_metered_connection():
+				return True # mail keeps; asked again in five minutes
 			self.begin()
 		except Exception as e:
 			# nothing from a mail server may stop the timer

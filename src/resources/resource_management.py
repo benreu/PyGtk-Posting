@@ -60,7 +60,8 @@ class ResourceManagementGUI:
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
 		self.handler_ids = list()
-		for connection in (("shutdown", self.main_shutdown), ):
+		for connection in (("shutdown", self.main_shutdown),
+							("contacts_changed", self.contacts_changed)):
 			handler = broadcaster.connect(connection[0], connection[1])
 			self.handler_ids.append(handler)
 
@@ -74,6 +75,7 @@ class ResourceManagementGUI:
 		self.timer_timeout = None
 		self.row_id = None
 		self.join_filter = ''
+		self.contacts_stale = True
 		
 		self.resource_store = self.builder.get_object('resource_store')
 		self.contact_store = self.builder.get_object('contact_store')
@@ -123,6 +125,9 @@ class ResourceManagementGUI:
 	def main_shutdown (self, main):
 		if self.timeout_id:
 			self.save_notes()
+
+	def contacts_changed (self, broadcaster):
+		self.contacts_stale = True
 
 	def focus_in_event (self, window, event):
 		self.populate_stores ()
@@ -337,7 +342,8 @@ class ResourceManagementGUI:
 		DB.commit()
 		self.populate_resource_store()
 
-	def populate_stores (self):
+	def populate_contact_store (self):
+		self.contacts_stale = False
 		self.contact_store.clear()
 		cursor = DB.cursor()
 		cursor.execute("SELECT "
@@ -349,6 +355,12 @@ class ResourceManagementGUI:
 							"WHERE deleted = False ORDER BY name")
 		for row in cursor.fetchall():
 			self.contact_store.append(row)
+		cursor.close()
+
+	def populate_stores (self):
+		if self.contacts_stale: # every contact there is, so not each time
+			self.populate_contact_store ()
+		cursor = DB.cursor()
 		active = self.builder.get_object('tag_combo').get_active()
 		store = self.builder.get_object('tag_store')
 		store.clear()

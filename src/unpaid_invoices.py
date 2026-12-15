@@ -44,8 +44,12 @@ class GUI (Gtk.Builder):
 		self.date_calendar.connect("day-selected", self.date_selected)
 
 		broadcaster.connect("invoices_changed", self.invoices_changed)
+		broadcaster.connect("reconnected", self.reconnected)
 
 	def invoices_changed(self, broadcaster, invoice_id, is_remote):
+		self.populate_unpaid_invoices()
+
+	def reconnected(self, broadcaster):
 		self.populate_unpaid_invoices()
 
 	def set_window_layout_from_settings(self):

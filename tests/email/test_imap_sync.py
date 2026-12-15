@@ -326,6 +326,21 @@ class PollTest (unittest.TestCase):
 		with mock.patch.object(watcher, 'begin'):
 			self.assertTrue(watcher.poll())
 
+	def poll_on (self, metered):
+		watcher = imap_sync.Watcher()
+		with mock.patch.object(watcher, 'begin') as begin, \
+				mock.patch.object(imap_sync.Gio.NetworkMonitor,
+									'get_default') as monitor:
+			monitor.return_value.get_network_metered.return_value = metered
+			self.assertTrue(watcher.poll()) # the timer carries on either way
+		return begin.called
+
+	def test_a_metered_connection_reads_no_mail (self):
+		self.assertFalse(self.poll_on(True))
+
+	def test_any_other_connection_does (self):
+		self.assertTrue(self.poll_on(False))
+
 	def test_the_first_look_does_not_repeat_itself (self):
 		# it is a one-off, with the five minute timer carrying on after it
 		watcher = imap_sync.Watcher()

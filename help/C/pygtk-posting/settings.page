@@ -120,6 +120,12 @@
   which can take a few minutes. Nothing on the server is changed or marked
   read. Clearing the tick stops reading that folder and keeps what was
   already read.</p>
+  <p>To save data on the road, a computer does not read mail while its network
+  is marked as metered, as most phone hotspots are. Another computer with the
+  password still reads it, and this one starts again on its next ordinary
+  network. If no new mail arrives in <link xref="correspondence"/>, check the
+  <gui>Metered connection</gui> setting of the network in the computer's own
+  network settings.</p>
   <p><gui>Invoice message...</gui> opens <link xref="email_message"/>, the
   wording invoices are emailed with.</p>
   </section>

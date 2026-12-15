@@ -108,6 +108,7 @@ class MainGUI :
 			broadcaster.connect("documents_changed", self.documents_changed)
 			broadcaster.connect("loans_changed", self.loans_changed)
 			broadcaster.connect("resources_changed", self.resources_changed)
+			broadcaster.connect("reconnected", self.initial_load)
 			GLib.timeout_add_seconds(3600, self.check_date_reminders_timer)
 			self.start_fax_watcher ()
 			self.start_mail_watcher()

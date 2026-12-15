@@ -38,7 +38,8 @@ class AssembledProductsGUI:
 		self.builder.connect_signals(self)
 
 		self.handler_ids = list()
-		for connection in (("shutdown", self.main_shutdown),):
+		for connection in (("shutdown", self.main_shutdown),
+							("products_changed", self.products_changed)):
 			handler = broadcaster.connect(connection[0], connection[1])
 			self.handler_ids.append(handler)
 		enforce_target = Gtk.TargetEntry.new('text/plain', Gtk.TargetFlags(1), 129)
@@ -228,11 +229,16 @@ class AssembledProductsGUI:
 			broadcaster.disconnect(handler)
 		self.save_notes()
 
+	def products_changed (self, broadcaster):
+		self.products_stale = True
+
 	def focus (self, widget, event):
-		self.populate_stores ()
+		if self.products_stale: # two lists of every product, so not each time
+			self.populate_stores ()
 		self.show_assembled_product_prices () # may have been changed elsewhere
 
 	def populate_stores(self):
+		self.products_stale = False
 		c = DB.cursor()
 		self.product_store.clear()
 		self.assembled_product_store.clear()

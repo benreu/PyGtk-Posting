@@ -150,6 +150,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 		self.qty_renderer_value = 1
 
 		self.focusing = False
+		self.order_numbers_loaded = None # see populate_order_numbers
 
 		self.order_number_completion = self.get_object ('order_number_completion')
 		self.order_number_store = self.get_object ('order_number_store')
@@ -404,12 +405,28 @@ class PurchaseOrderGUI(Gtk.Builder):
 							"(False, True, True) ORDER BY name")
 		for row in cursor.fetchall():
 			self.product_store.append(row)
-		self.order_number_store.clear()
-		cursor.execute("SELECT product_id, vendor_sku "
+		cursor.close()
+		DB.rollback()
+
+	def populate_order_numbers (self):
+		'''The vendor's order numbers, for the completion. Nothing notifies when
+		one changes, so this asks on every focus - but for a fingerprint, and
+		only fetches the list when that is not the one it has. A vendor can have
+		over a thousand, and the window gets focus back after every dialog'''
+		cursor = DB.cursor()
+		cursor.execute("SELECT md5(string_agg(product_id || ' ' || vendor_sku, "
+							"E'\\n' ORDER BY id)) "
 							"FROM vendor_product_numbers "
 							"WHERE vendor_id = %s", (self.vendor_id,))
-		for row in cursor.fetchall():
-			self.order_number_store.append(row)
+		found = (str(self.vendor_id), cursor.fetchone()[0])
+		if found != self.order_numbers_loaded:
+			self.order_number_store.clear()
+			cursor.execute("SELECT product_id, vendor_sku "
+								"FROM vendor_product_numbers "
+								"WHERE vendor_id = %s", (self.vendor_id,))
+			for row in cursor.fetchall():
+				self.order_number_store.append(row)
+			self.order_numbers_loaded = found
 		cursor.close()
 		DB.rollback()
 
@@ -424,8 +441,9 @@ class PurchaseOrderGUI(Gtk.Builder):
 		self.save_product (_iter, product_id)
 
 	def focus (self, widget, event): 
+		# not the products: products_changed keeps those current
 		self.focusing = True
-		self.populate_product_store ()
+		self.populate_order_numbers ()
 		self.populate_vendor_store ()
 		self.focusing = False
 
@@ -721,6 +739,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 					self.get_object('po_number_entry').set_text('')
 			cursor.close()
 			self.calculate_totals ()
+			self.populate_order_numbers ()
 		DB.rollback()
 
 	def editing_canceled (self, cellrenderer):

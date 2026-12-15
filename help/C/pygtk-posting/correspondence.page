@@ -30,7 +30,7 @@
     it carried an invoice, under the invoice too.</p></item>
     <item><p>The folders ticked under <gui>Read folders</gui> in <link
     xref="settings#mail_accounts"/>, read from the mail server every five
-    minutes.</p></item>
+    minutes, except on a metered connection.</p></item>
     <item><p>Old mail brought in with <link
     xref="mail_archive_import"/>.</p></item>
   </list>
