@@ -24,6 +24,14 @@ ORDER_NUMBERS = 'SELECT product_id, vendor_sku'
 
 class FocusTestCase (DBTestCase):
 
+	def setUp (self):
+		super().setUp()
+		# the windows other tests leave open would answer a signal as well, and
+		# their queries be counted with the ones of the window tested here
+		patch = mock.patch.dict(db_connection.broadcaster.handlers, clear = True)
+		patch.start()
+		self.addCleanup(patch.stop)
+
 	def queries (self, do, *args):
 		"what the window asks the server while it does this"
 		asked = []
