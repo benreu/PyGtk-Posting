@@ -29,6 +29,12 @@
     <p>Opens the selected company in a second copy of PyGtk Posting.</p></item>
     <item><title><gui>Set as default</gui></title>
     <p>Makes it the company PyGtk Posting opens when it starts.</p></item>
+    <item><title><gui>Backup</gui></title>
+    <p>Backs up the selected company with its saved settings. Choose where to
+    save the file, and a window shows the progress. You can also right click a
+    connection and choose <gui>Backup</gui>. The password is asked for only
+    when none is saved on this computer, or the server refuses the saved
+    one.</p></item>
     <item><title><gui>Delete</gui></title>
     <p>Removes the connection from the list. The database itself is
     kept.</p></item>
@@ -53,24 +59,34 @@
   as another user, add the connection again with that user name, choose
   <gui>Set as default</gui> on the new one if it should open at start, and
   delete the old one.</p>
-  <p>Check <gui>Mobile</gui> for a connection over a slow link: less data is
-  loaded, so some windows show less.</p>
+  <p><gui>Mobile</gui> is meant for a connection over a slow link, so that less
+  data is loaded.</p>
+  <note><p>Checking <gui>Mobile</gui> on a new connection has no effect at
+  present.</p></note>
   </section>
 
   <section id="backup">
   <title>Backup and restore</title>
-  <p>On the <gui>Backup / restore</gui> tab, check the <gui>Server</gui>,
-  <gui>Port</gui> and <gui>Username</gui>.</p>
+  <p>To back up a company in the list, use <gui>Backup</gui> on the
+  <gui>Databases</gui> tab; see <link xref="#databases"/>. The
+  <gui>Backup / restore</gui> tab is for restoring, and for databases that are
+  not in the list. It can be used once <gui>Test connection</gui> has succeeded
+  on the <gui>Connection</gui> tab, and works on the server shown at its
+  top.</p>
   <list>
-    <item><p>Choose the database and click <gui>Backup database</gui>. The
-    backup is saved to the default backup path. The main window reminds you
-    when a backup is due; see <link xref="settings#general"/>.</p></item>
+    <item><p>To back up, choose the database and click <gui>Backup
+    database</gui>, then choose where to save the file.</p></item>
     <item><p>To restore, type a <gui>Database name for restore</gui>, a new
     name so nothing is overwritten, and click <gui>Restore from file</gui> to
     choose the backup.</p></item>
   </list>
+  <p>When a backup is finished, click <gui>Save backup date</gui> to record
+  today as the last backup of the company that was backed up. The main window
+  reminds you when the next one is due; see <link
+  xref="settings#general"/>.</p>
   <p>The <gui>Postgres path(s)</gui> tab sets where the PostgreSQL backup and
-  restore programs are, and the default backup path.</p>
+  restore programs are, and the default backup path, the folder a backup is
+  offered to be saved in.</p>
   </section>
 
 </page>

@@ -18,8 +18,8 @@
 import gi
 gi.require_version('Vte', '2.91')
 from gi.repository import Gtk, GLib, Vte
-import time, os, signal
-from db_connection import DB
+import time, os, signal, psycopg2
+from db_connection import DEFAULT_CONNECT_TIMEOUT
 from constants import ui_directory
 from sqlite_utils import get_apsw_connection
 
@@ -181,10 +181,29 @@ class BackupGUI(Gtk.Builder):
 		self.save_backup_date()
 
 	def save_backup_date(self):
-		c = DB.cursor()
-		c.execute("UPDATE settings SET last_backup = CURRENT_DATE")
-		DB.commit()
-		c.close()
+		'''In the database that was backed up, which need not be the one
+		Posting is open on - and when it could not connect, there is none.
+		The lock timeout is for when it is the same one: a change to settings
+		not yet committed there would otherwise hold this up for good.'''
+		try:
+			db = psycopg2.connect(database = self.db_name,
+									host = self.server,
+									port = self.port,
+									user = self.user,
+									password = self.password,
+									connect_timeout = DEFAULT_CONNECT_TIMEOUT)
+			try:
+				c = db.cursor()
+				c.execute("SET lock_timeout = '5s'")
+				c.execute("UPDATE settings SET last_backup = CURRENT_DATE")
+				db.commit()
+			finally:
+				db.close()
+		except psycopg2.Error as e:
+			print(e)
+			self.show_error_dialog("The backup is finished, but its date could "
+									"not be saved:\n%s" % e)
+			return
 		self.get_object('backup_window').destroy()
 
 	def show_error_dialog (self, error):

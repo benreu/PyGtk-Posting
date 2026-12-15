@@ -342,5 +342,212 @@ class ConnectionsWindowTest (KeyringTestCase):
 		self.assertFalse(self.delete(row_id).called)
 
 
+class BackupConnectionTest (KeyringTestCase):
+	'''Backup on the Databases tab: the saved settings and the keyring's
+	password, with nothing typed unless the server wants a password this
+	computer does not have.'''
+
+	def setUp (self):
+		KeyringTestCase.setUp(self)
+		self.gui = database_tools.GUI.__new__(database_tools.GUI)
+		self.widgets = {}
+		self.gui.builder = mock.Mock()
+		self.gui.builder.get_object.side_effect = (
+					lambda name: self.widgets.setdefault(name, mock.Mock()))
+		self.gui.window = mock.Mock()
+		self.gui.window.get_visible.return_value = True
+		self.gui.status_update = mock.Mock()
+		# the worker and the main loop, both at once
+		glib = mock.Mock()
+		glib.idle_add.side_effect = lambda function, *args: function(*args)
+		threading = mock.Mock(Thread = ConnectionsWindowTest.Thread)
+		self.start(mock.patch.object(database_tools, 'GLib', glib))
+		self.start(mock.patch.object(database_tools, 'threading', threading))
+		self.start(mock.patch.object(sqlite_utils, 'get_apsw_connection',
+									lambda: apsw.Connection(self.path)))
+		self.connect = self.start(mock.patch.object(psycopg2, 'connect'))
+		self.ask = self.start(mock.patch.object(db_connection, 'ask_password'))
+		self.backup = self.start(mock.patch.object(database_backup,
+													'BackupGUI'))
+
+	def start (self, patch):
+		self.addCleanup(patch.stop)
+		return patch.start()
+
+	def click (self, db_name = 'silrep'):
+		row_id = self.connection('h', '5432', 'u', '', db_name)
+		model = {'row': [row_id, 'test', 'h', '5432', 'u', db_name, False]}
+		self.gui.builder.get_object('database_selection'
+							).get_selected.return_value = (model, 'row')
+		self.gui.backup_connection_clicked(None)
+
+	def said (self):
+		return self.gui.status_update.call_args[0][0]
+
+	def assert_can_be_clicked_again (self):
+		for name in ('backup_connection_button', 'backup_connection_menuitem'):
+			self.assertEqual(self.widgets[name].set_sensitive.call_args_list,
+								[mock.call(False), mock.call(True)], name)
+
+	def test_the_saved_settings_and_password_are_backed_up_with (self):
+		self.secret.lookup_result = SECRET
+		self.click()
+		self.backup.assert_called_once_with('h', '5432', 'u', SECRET, 'silrep')
+		self.assertFalse(self.ask.called)
+		self.assertEqual(self.secret.stored, {}) # it is there already
+		self.assert_can_be_clicked_again()
+
+	def test_a_missing_password_is_asked_for_and_kept_once_it_works (self):
+		self.connect.side_effect = [
+				psycopg2.OperationalError('fe_sendauth: no password supplied'),
+				mock.Mock()]
+		self.ask.return_value = SECRET
+		self.click()
+		self.assertIn('has been saved on this computer',
+						self.ask.call_args[0][1])
+		self.assertEqual(self.connect.call_args[1]['password'], SECRET)
+		self.backup.assert_called_once_with('h', '5432', 'u', SECRET, 'silrep')
+		self.assertEqual(self.stored('h:5432', 'u'), SECRET)
+
+	def test_a_refused_password_is_asked_for_until_one_works (self):
+		refused = psycopg2.OperationalError(
+							'FATAL: password authentication failed for user "u"')
+		self.secret.lookup_result = 'the old one'
+		self.connect.side_effect = [refused, refused, mock.Mock()]
+		self.ask.side_effect = ['a typo', SECRET]
+		self.click()
+		self.assertEqual(self.ask.call_count, 2)
+		self.assertIn('authentication failed', self.ask.call_args[0][1])
+		self.backup.assert_called_once_with('h', '5432', 'u', SECRET, 'silrep')
+		self.assertEqual(self.stored('h:5432', 'u'), SECRET)
+
+	def test_a_keyring_that_will_not_take_it_still_backs_up (self):
+		self.connect.side_effect = [
+				psycopg2.OperationalError('fe_sendauth: no password supplied'),
+				mock.Mock()]
+		self.ask.return_value = SECRET
+		with mock.patch.object(credentials, 'store_password',
+					side_effect = credentials.CredentialError('no keyring')):
+			self.click()
+		self.backup.assert_called_once_with('h', '5432', 'u', SECRET, 'silrep')
+
+	def test_canceling_the_password_backs_up_nothing (self):
+		self.connect.side_effect = psycopg2.OperationalError(
+										'fe_sendauth: no password supplied')
+		self.ask.return_value = None
+		self.click()
+		self.assertFalse(self.backup.called)
+		self.assertIn('no password was given', self.said())
+		self.assert_can_be_clicked_again()
+
+	def test_a_server_that_is_down_is_not_a_password_question (self):
+		self.secret.lookup_result = SECRET
+		self.connect.side_effect = psycopg2.OperationalError(
+				'connection to server at "h", port 5432 failed: Connection '
+				'refused\n\tIs the server running on that host?\n')
+		self.click()
+		self.assertFalse(self.ask.called)
+		self.assertFalse(self.backup.called)
+		self.assertEqual(self.said(), 'No backup: Connection refused')
+		self.assert_can_be_clicked_again()
+
+	def test_any_other_failure_gives_the_button_back (self):
+		with mock.patch.object(db_connection, 'saved_connection_params',
+								side_effect = apsw.BusyError('locked')):
+			self.click()
+		self.assertFalse(self.backup.called)
+		self.assert_can_be_clicked_again()
+
+	def test_the_placeholder_row_connects_to_nothing (self):
+		self.click('None')
+		self.assertFalse(self.connect.called)
+		self.assertIn('no database', self.said())
+
+	def test_nothing_selected_does_nothing (self):
+		self.gui.builder.get_object('database_selection'
+							).get_selected.return_value = ({}, None)
+		self.gui.backup_connection_clicked(None)
+		self.assertFalse(self.connect.called)
+
+	def test_a_window_closed_meanwhile_opens_nothing (self):
+		self.gui.window.get_visible.return_value = False
+		self.click()
+		self.assertFalse(self.backup.called)
+		self.connect.side_effect = psycopg2.OperationalError(
+										'fe_sendauth: no password supplied')
+		self.click()
+		self.assertFalse(self.ask.called)
+
+	def right_click (self, at_pos, button = 3):
+		treeview = mock.Mock()
+		treeview.get_path_at_pos.return_value = at_pos
+		self.gui.connections_button_release_event(treeview,
+									mock.Mock(button = button, x = 5.5, y = 9.5))
+		return self.gui.builder.get_object('connection_menu').popup_at_pointer
+
+	def test_right_click_selects_the_row_it_is_on (self):
+		popup = self.right_click(('path', 'column', 1, 1))
+		self.widgets['database_selection'].select_path.assert_called_once_with(
+																		'path')
+		self.assertTrue(popup.called)
+
+	def test_no_menu_below_the_rows_or_for_another_button (self):
+		self.assertFalse(self.right_click(None).called)
+		self.assertFalse(self.right_click(('path', None, 1, 1), 1).called)
+
+
+class BackupDateTest (unittest.TestCase):
+	'''Save backup date belongs to the database that was backed up, not to the
+	one Posting is open on.'''
+
+	def setUp (self):
+		backup = database_backup.BackupGUI
+		self.gui = backup.__new__(backup)
+		self.gui.server, self.gui.port, self.gui.user = 'h', '5432', 'u'
+		self.gui.password, self.gui.db_name = SECRET, 'other_company'
+		self.window = mock.Mock()
+		for name, value in (('get_object', lambda gui, name: self.window),
+							('show_error_dialog', mock.Mock())):
+			patch = mock.patch.object(backup, name, value)
+			patch.start()
+			self.addCleanup(patch.stop)
+		patch = mock.patch.object(psycopg2, 'connect')
+		self.connect = patch.start()
+		self.addCleanup(patch.stop)
+		self.db = self.connect.return_value
+		# the open company; touching it at all is an error
+		patch = mock.patch.object(db_connection, 'DB', None)
+		patch.start()
+		self.addCleanup(patch.stop)
+
+	def test_it_is_saved_in_the_database_backed_up (self):
+		self.gui.save_backup_date()
+		called = self.connect.call_args[1]
+		self.assertEqual((called['database'], called['host'], called['port'],
+							called['user'], called['password']),
+							('other_company', 'h', '5432', 'u', SECRET))
+		ran = [c[0][0] for c in self.db.cursor().execute.call_args_list]
+		self.assertIn('lock_timeout', ran[0])
+		self.assertIn('last_backup = CURRENT_DATE', ran[1])
+		self.assertTrue(self.db.commit.called)
+		self.assertTrue(self.db.close.called)
+		self.assertTrue(self.window.destroy.called)
+
+	def test_a_failure_is_shown_and_the_window_stays (self):
+		self.db.cursor().execute.side_effect = psycopg2.OperationalError(
+														'lock timeout')
+		self.gui.save_backup_date()
+		self.assertIn('lock timeout', self.gui.show_error_dialog.call_args[0][0])
+		self.assertFalse(self.db.commit.called)
+		self.assertTrue(self.db.close.called)
+		self.assertFalse(self.window.destroy.called)
+
+	def test_a_server_gone_since_is_shown_too (self):
+		self.connect.side_effect = psycopg2.OperationalError('refused')
+		self.gui.save_backup_date()
+		self.assertTrue(self.gui.show_error_dialog.called)
+		self.assertFalse(self.window.destroy.called)
+
+
 if __name__ == '__main__':
 	unittest.main()

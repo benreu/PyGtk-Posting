@@ -111,6 +111,17 @@ def get_db_params(row_id):
 	return _fetch_params(constants.sqlite_connection, row_id)
 
 
+def saved_connection_params(row_id):
+	'''_fetch_params for a row of db_connections, from a worker thread: it can
+	wait on a keyring prompt, and it opens local_settings for itself rather
+	than sharing the main loop's connection to it'''
+	sqlite = sqlite_utils.get_apsw_connection()
+	try:
+		return _fetch_params(sqlite, row_id)
+	finally:
+		sqlite.close()
+
+
 def password_refused(exc):
 	message = str(exc)
 	return any(text in message for text in PASSWORD_REFUSED)

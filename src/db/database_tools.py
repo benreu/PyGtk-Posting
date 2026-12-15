@@ -21,6 +21,7 @@ from gi.repository import Gtk, GLib, Vte
 import subprocess, psycopg2, re, os, threading
 from subprocess import Popen, PIPE
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
+import db_connection
 from db_connection import DB
 from constants import ui_directory, sql_dir
 import user_manual
@@ -174,6 +175,96 @@ class GUI:
 		row_id = model[row][0]
 		subprocess.Popen(["./src/main.py", 
 							"database %s" % row_id, str(LOG_FILE)])
+
+	def connections_button_release_event (self, treeview, event):
+		if event.button != 3:
+			return
+		row = treeview.get_path_at_pos(int(event.x), int(event.y))
+		if row == None:
+			return # below the last connection
+		self.builder.get_object('database_selection').select_path(row[0])
+		self.builder.get_object('connection_menu').popup_at_pointer()
+
+	def backup_connection_clicked (self, widget):
+		"the Backup button and the right click menu's Backup"
+		model, row = self.builder.get_object('database_selection').get_selected()
+		if row == None:
+			return
+		row_id, name, host, port, user, db_name = model[row][0:6]
+		if db_connection.unconfigured(db_name):
+			self.status_update("That connection has no database to back up")
+			return
+		self.allow_connection_backup(False)
+		self.status_update("Connecting to %s on %s..." % (db_name, host))
+		self.connect_for_backup(row_id)
+
+	def allow_connection_backup (self, allow):
+		"one at a time: off while a connection is being tried"
+		for name in ('backup_connection_button', 'backup_connection_menuitem'):
+			self.builder.get_object(name).set_sensitive(allow)
+
+	def connect_for_backup (self, row_id, typed = None):
+		'''Try the saved connection before asking where to save the backup:
+		pg_dump is told never to ask for a password, so a missing or old one
+		has to be asked for here. On a worker thread, because the keyring and
+		the server can each take a while to answer.'''
+		def work ():
+			try:
+				params, mobile, missing = (
+							db_connection.saved_connection_params(row_id))
+				if typed:
+					params['password'] = typed
+					missing = None
+				psycopg2.connect(**params).close()
+			except psycopg2.OperationalError as e:
+				print(e)
+				if db_connection.password_refused(e):
+					GLib.idle_add(self.ask_backup_password, row_id, params,
+									missing or str(e))
+				else:
+					GLib.idle_add(self.backup_not_started, str(e))
+				return
+			except Exception as e:
+				# whatever it was, the button must come back
+				print(e)
+				GLib.idle_add(self.backup_not_started, str(e))
+				return
+			if typed:
+				try:
+					credentials.store_password('postgres',
+								credentials.postgres_host(params['host'],
+															params['port']),
+								params['user'], typed)
+				except credentials.CredentialError as e:
+					print(e) # asked for again next time
+			GLib.idle_add(self.start_connection_backup, params)
+		threading.Thread(target = work, daemon = True).start()
+
+	def ask_backup_password (self, row_id, params, reason):
+		if not self.window.get_visible():
+			return # closed while it was connecting
+		typed = db_connection.ask_password(params, reason)
+		if typed is None:
+			self.backup_not_started("no password was given for %s"
+									% params['dbname'])
+			return
+		self.connect_for_backup(row_id, typed)
+
+	def backup_not_started (self, reason):
+		self.allow_connection_backup(True)
+		# the status bar has one short line. libpq's first is 'connection to
+		# server at ... failed: why', then come hints; the row shows the server
+		first_line = reason.strip().partition('\n')[0]
+		self.status_update("No backup: %s" % first_line.split(' failed: ', 1)[-1])
+
+	def start_connection_backup (self, params):
+		if not self.window.get_visible():
+			return # closed while it was connecting
+		self.allow_connection_backup(True)
+		self.status_update("Connected to %s" % params['dbname'])
+		from db.database_backup import BackupGUI
+		BackupGUI(params['host'], params['port'], params['user'],
+					params['password'], params['dbname'])
 
 	def save_connection_clicked (self, button):
 		host = self.builder.get_object('server_entry').get_text()
