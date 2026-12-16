@@ -1039,33 +1039,44 @@ def resync_invoice_accounts (invoice_id):
 	post_invoice_accounts (date, invoice_id, total, gl_entries_id)
 	return total
 
+def post_paid_invoice (date, invoice_id):
+	'''post what cash basis books hold back until an invoice is paid: its income,
+	its tax and its cost. Accrual books got that with the invoice, and a finance
+	charge posted its own when it was made, so for those there is nothing to do.
+
+	It is the total that is posted, not what is due. The difference is a
+	discount, and customer_discount takes that off the receivable
+
+	Until the middle of 2023 the receivable was posted with the invoice and the
+	rest when it was paid, so an old invoice can have that one line. Handing it
+	over finishes its transaction, where a new one would post it twice'''
+	c = DB.cursor()
+	c.execute("SELECT total, gl_entries_id FROM invoices WHERE id = %s "
+				"AND NOT COALESCE(finance_charge, False) "
+				"AND NOT (SELECT accrual_based FROM settings)", (invoice_id,))
+	for total, gl_entries_id in c.fetchall():
+		post_invoice_accounts (date, invoice_id, total, gl_entries_id)
+	c.close()
+
 def pay_invoice_with_credit (invoice_id, payment_id, date):
 	'''mark an invoice paid with money the customer already had on account.
 	payment_id is the payment it came out of, or None for a credit memo. Returns
 	False, having written nothing, when the invoice is not there to be paid any
 	more. The caller commits.
 
-	The money was posted when it came in, so all that is left to post is what
-	cash basis books hold back until an invoice is paid'''
+	The money was posted when it came in, so there is only the invoice's own
+	side left to post'''
 	c = DB.cursor()
 	# the lock keeps another workstation from paying it until this is done
-	c.execute("SELECT total, amount_due, COALESCE(finance_charge, False), "
-					"gl_entries_id, (SELECT accrual_based FROM settings) "
-				"FROM invoices "
+	c.execute("SELECT total, amount_due FROM invoices "
 				"WHERE (id, posted, paid, canceled) = (%s, True, False, False) "
 				"FOR UPDATE", (invoice_id,))
 	row = c.fetchone()
 	if row == None:
 		c.close()
 		return False
-	total, amount_due, finance_charge, gl_entries_id, accrual_based = row
-	# a finance charge posted its income when it was made, whatever the basis.
-	# Until the middle of 2023 the receivable was posted with the invoice and the
-	# rest when it was paid, so an old invoice can have that one line: handing it
-	# over finishes its transaction, where a new one would post it twice.
-	# And the total, not what is due: a discount is taken off it below
-	if not accrual_based and not finance_charge:
-		post_invoice_accounts (date, invoice_id, total, gl_entries_id)
+	total, amount_due = row
+	post_paid_invoice (date, invoice_id)
 	if amount_due != total:
 		payment = CustomerInvoicePayment(date, amount_due)
 		payment.customer_discount (total - amount_due)

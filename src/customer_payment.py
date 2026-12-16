@@ -39,8 +39,6 @@ class GUI:
 		cursor = DB.cursor()
 		cursor.execute ("SELECT enforce_exact_payment FROM settings")
 		self.exact_payment = cursor.fetchone()[0]
-		cursor.execute("SELECT accrual_based FROM settings")
-		self.accrual = cursor.fetchone()[0]
 
 		self.expense_trees = expense_tree
 
@@ -367,9 +365,8 @@ class GUI:
 	def pay_invoices_fifo (self):
 		c = DB.cursor()
 		c_id = self.customer_id
-		c.execute("(SELECT id, total - amount_due AS discount, amount_due, "
-					"COALESCE(finance_charge, False) AS is_fc FROM "
-					"(SELECT id, total, amount_due, finance_charge, "
+		c.execute("(SELECT id, total - amount_due AS discount FROM "
+					"(SELECT id, total, amount_due, "
 					"SUM(amount_due) OVER (ORDER BY dated_for, id) invoice_totals "
 					"FROM invoices WHERE (paid, posted, canceled, customer_id) "
 					"= (False, True, False, %s)"
@@ -400,12 +397,9 @@ class GUI:
 		for row in c.fetchall():
 			invoice_id = row[0]
 			discount = row[1]
-			amount = row[2]
-			is_fc = row[3]
 			if discount != Decimal('0.00'):
 				self.payment.customer_discount (discount)
-			if not is_fc and self.accrual == False:
-				transactor.post_invoice_accounts (self.date, invoice_id, amount)
+			transactor.post_paid_invoice (self.date, invoice_id)
 			c.execute("UPDATE invoices "
 						"SET (paid, payments_incoming_id, date_paid) "
 						"= (True, %s, %s) "
@@ -419,11 +413,8 @@ class GUI:
 		model, paths = selection.get_selected_rows()
 		discount = Decimal('0.00')
 		for row in paths:
-			is_fc = model[row][8]
 			invoice_id = model[row][0]
-			amount = model[row][6]
-			if not is_fc and self.accrual == False:
-				transactor.post_invoice_accounts (self.date, invoice_id, amount)
+			transactor.post_paid_invoice (self.date, invoice_id)
 			c.execute("UPDATE invoices "
 						"SET (paid, payments_incoming_id, date_paid) = "
 						"(True, %s, %s) WHERE id = %s "

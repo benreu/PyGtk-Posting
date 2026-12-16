@@ -249,5 +249,142 @@ class DiscountCashBackTest(DBTestCase):
 		self.assertNotIn('', documents.values(), 'a line nothing claims')
 
 
+class CashBasisTest (DBTestCase):
+	'''cash based books get an invoice's income when it is paid. It was posted
+	for the amount due, so a discount put the transaction out by as much, and an
+	invoice from before the middle of 2023, with its receivable in the books
+	already, got a second one'''
+
+	REVENUE, TAXES = 49901, 59901
+	SELECT = True # the invoice in the list
+
+	def setUp (self):
+		super().setUp()
+		for number, name, type_ in ((self.REVENUE, 'Test revenue', 4),
+									(self.TAXES, 'Test taxes', 5)):
+			self.cursor.execute("INSERT INTO gl_accounts (number, name, type) "
+								"VALUES (%s, %s, %s)", (number, name, type_))
+		self.receivable = self.flow('post_invoice')
+		self.checks = self.flow('check_payment')
+		self.discounts = self.flow('customer_discount')
+		tax_rate_id = self.one("INSERT INTO tax_rates (name, rate, standard, "
+							"tax_letter, tax_received_account) "
+							"VALUES ('Test tax', 8, False, 'T', %s) RETURNING id",
+							(self.TAXES,))
+		product_id = self.one("SELECT id FROM products ORDER BY id LIMIT 1")
+		self.cursor.execute("UPDATE products SET (revenue_account, "
+							"inventory_enabled) = (%s, False) WHERE id = %s",
+							(self.REVENUE, product_id))
+		self.cursor.execute("UPDATE settings SET (enforce_exact_payment, "
+							"accrual_based) = (False, False)")
+		terms_id = self.one("INSERT INTO terms_and_discounts "
+							"(name, cash_only, discount_percent, pay_in_days, "
+							"pay_by_day_of_month, pay_in_days_active, "
+							"pay_by_day_of_month_active, standard, plus_date) "
+							"VALUES ('Test cash only', True, 0, 0, 1, False, "
+							"False, False, 0) RETURNING id")
+		self.customer_id = self.one("INSERT INTO contacts (name, customer, "
+							"markup_percent_id, terms_and_discounts_id) "
+							"SELECT 'Test cash basis customer', True, "
+							"(SELECT id FROM customer_markup_percent "
+								"ORDER BY id LIMIT 1), %s RETURNING id",
+							(terms_id,))
+		self.invoice_id = self.one("INSERT INTO invoices (name, customer_id, "
+							"total, amount_due, posted, date_created, dated_for) "
+							"VALUES ('Test invoice', %s, 108, 108, True, %s, %s) "
+							"RETURNING id", (self.customer_id, PAY_DAY, PAY_DAY))
+		self.cursor.execute("INSERT INTO invoice_items (invoice_id, qty, "
+							"product_id, tax_rate_id, price) "
+							"VALUES (%s, 1, %s, %s, 100)",
+							(self.invoice_id, product_id, tax_rate_id))
+		self.DB.commit()
+
+	def flow (self, function):
+		return self.one("SELECT account FROM gl_account_flow "
+						"WHERE function = %s", (function,))
+
+	def pay (self, amount, due = None):
+		"what paying the one invoice posts"
+		import customer_payment
+		last = self.one("SELECT max(id) FROM gl_entries")
+		gui = customer_payment.GUI(self.customer_id)
+		self.addCleanup(gui.window.destroy)
+		gui.payment_method.check_entry.set_text('1234')
+		if due != None:
+			gui.amount_due_edited(None, 0, due)
+		if self.SELECT:
+			gui.builder.get_object('treeview-selection1').select_all()
+		gui.builder.get_object('amount_spinbutton').set_value(amount)
+		self.assertNotEqual(gui.builder.get_object('fifo_payment_checkbutton')
+													.get_active(), self.SELECT)
+		gui.post_payment_clicked(None)
+		self.assertEqual(self.one("SELECT payments_incoming_id FROM invoices "
+								"WHERE (id, paid) = (%s, True)",
+								(self.invoice_id,)), gui.payment_id)
+		self.cursor.execute("SELECT debit_account, credit_account, amount::text "
+							"FROM gl_entries WHERE id > %s", (last,))
+		return self.cursor.fetchall()
+
+	def assert_posted (self, posted, expected):
+		self.assertEqual(sorted(posted, key = str), sorted(expected, key = str))
+
+	def test_a_whole_invoice (self):
+		self.assert_posted(self.pay(108), [
+								(self.checks, self.receivable, '108.00'),
+								(self.receivable, None, '108.00'),
+								(None, self.TAXES, '8.00'),
+								(None, self.REVENUE, '100.00')])
+
+	def test_a_discount_leaves_the_books_in_balance (self):
+		self.assert_posted(self.pay(100, due = '100'), [
+								(self.checks, self.receivable, '100.00'),
+								(self.receivable, None, '108.00'),
+								(None, self.TAXES, '8.00'),
+								(None, self.REVENUE, '100.00'),
+								(self.discounts, self.receivable, '8.00')])
+
+	def test_a_receivable_already_in_the_books_is_not_posted_again (self):
+		entry_id = self.one("WITH t AS (INSERT INTO gl_transactions "
+								"(date_inserted) VALUES (%s) RETURNING id) "
+							"INSERT INTO gl_entries (debit_account, amount, "
+								"gl_transaction_id, date_inserted) "
+							"SELECT %s, 108, id, %s FROM t RETURNING id",
+							(PAY_DAY, self.receivable, PAY_DAY))
+		self.cursor.execute("UPDATE invoices SET gl_entries_id = %s WHERE id = %s",
+							(entry_id, self.invoice_id))
+		self.DB.commit()
+		self.assert_posted(self.pay(108), [
+								(self.checks, self.receivable, '108.00'),
+								(None, self.TAXES, '8.00'),
+								(None, self.REVENUE, '100.00')])
+		self.cursor.execute("SELECT debit_account, credit_account, amount::text "
+							"FROM gl_entries WHERE gl_transaction_id = (SELECT "
+								"gl_transaction_id FROM gl_entries WHERE id = %s)",
+							(entry_id,))
+		self.assert_posted(self.cursor.fetchall(), [ # finished where it began
+								(self.receivable, None, '108.00'),
+								(None, self.TAXES, '8.00'),
+								(None, self.REVENUE, '100.00')])
+
+	def test_a_finance_charge_has_its_income_already (self):
+		self.cursor.execute("UPDATE invoices SET finance_charge = True "
+							"WHERE id = %s", (self.invoice_id,))
+		self.DB.commit()
+		self.assert_posted(self.pay(108),
+								[(self.checks, self.receivable, '108.00')])
+
+	def test_accrual_books_have_the_income_already (self):
+		self.cursor.execute("UPDATE settings SET accrual_based = True")
+		self.DB.commit()
+		self.assert_posted(self.pay(108),
+								[(self.checks, self.receivable, '108.00')])
+
+
+class CashBasisOldestFirstTest (CashBasisTest):
+	"the same, with Apply payment to oldest invoice first left checked"
+
+	SELECT = False
+
+
 if __name__ == '__main__':
 	unittest.main()
