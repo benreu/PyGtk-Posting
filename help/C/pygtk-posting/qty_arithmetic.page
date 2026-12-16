@@ -47,6 +47,11 @@
   inventory transfer, a manufacturing project's quantities, an assembled
   product's parts, a resource and a vendor's buy quantity.</p>
 
+  <p>The price cells of <link xref="unprocessed_po"/> and the amounts of the
+  expense rows in <link xref="incoming_invoice"/> take a sum too. An amount may
+  also be typed as <input>$1,234.50</input>, with its commas before every three
+  digits.</p>
+
   <p>A sum that cannot be worked out, such as <input>2*</input>, a word, or a
   division by zero, leaves the quantity as it was. Most windows also say why.</p>
 

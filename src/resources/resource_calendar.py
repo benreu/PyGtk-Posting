@@ -21,6 +21,7 @@ from dateutils import calendar_to_datetime, \
 						calendar_to_text
 from db_connection import DB
 from constants import ui_directory
+import gui_utils
 import user_manual
 import calculator
 from sqlite_utils import get_apsw_connection
@@ -300,6 +301,7 @@ class ResourceCalendarGUI:
 		contact_id = model[tree_iter][0]
 		contact_name = model[tree_iter][1]
 		self.contact_selected (contact_id, contact_name)
+		return gui_utils.entry_gone(completion)
 
 	def contact_combo_changed (self, combo, path, tree_iter):
 		contact_id = self.contact_store[tree_iter][0]

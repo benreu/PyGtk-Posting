@@ -25,6 +25,7 @@ import purchase_ordering
 from db_connection import DB, broadcaster
 from db.transactor import create_draft_purchase_order
 from constants import ui_directory
+import gui_utils
 import user_manual
 import calculator
 
@@ -847,6 +848,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 		product_id = store[_iter][0]
 		_iter = self.p_o_store.get_iter(self.path)
 		self.save_product (_iter, product_id)
+		return gui_utils.entry_gone(completion)
 
 	def order_number_no_match (self, entrycompletion):
 		pos = Gtk.EntryIconPosition.SECONDARY
@@ -1162,6 +1164,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 		path = path_list[0].to_string()
 		_iter = self.p_o_store.get_iter(path)
 		self.save_product (_iter, product_id)
+		return gui_utils.entry_gone(completion)
 
 	def check_for_duplicate_products(self, product_id, _iter ):
 		path = self.p_o_store.get_path (_iter)

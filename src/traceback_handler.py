@@ -25,6 +25,7 @@ once they are needed, and the .ui file is found without set_directories().'''
 from gi.repository import Gtk, GLib, Gdk
 import datetime, logging, os, sys, time
 import constants, error_log
+from gui_utils import message
 import user_manual
 
 log = logging.getLogger(__name__)
@@ -105,13 +106,6 @@ def show_last_crash ():
 	return False # idle_add: once
 
 ######################## what can be done with a report; view_log uses these
-
-def message (parent, message_type, text):
-	dialog = Gtk.MessageDialog(transient_for = parent, modal = True,
-								message_type = message_type,
-								buttons = Gtk.ButtonsType.CLOSE, text = text)
-	dialog.run()
-	dialog.destroy()
 
 def copy (text):
 	clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)

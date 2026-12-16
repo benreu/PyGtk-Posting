@@ -98,7 +98,10 @@ class TimeClockGUI(Gtk.Builder):
 
 	def scan_employee_id_activated (self, entry):
 		entry.select_region(0, -1)
-		employee_id = int(entry.get_text())
+		try:
+			employee_id = int(entry.get_text())
+		except ValueError:
+			return # the barcode of something else, or Enter on its own
 		for row in self.employee_store:
 			if row[0] == employee_id:
 				self.process_employee(row.path)
@@ -168,7 +171,10 @@ class TimeClockGUI(Gtk.Builder):
 
 	def scan_job_id_activated (self, entry):
 		entry.select_region(0, -1)
-		project_id = int(entry.get_text())
+		try:
+			project_id = int(entry.get_text())
+		except ValueError:
+			return # the barcode of something else, or Enter on its own
 		for row in self.project_store:
 			if row[0] == project_id:
 				self.process_job(row.path)

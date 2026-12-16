@@ -18,6 +18,7 @@ from gi.repository import Gtk, GLib
 import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import gui_utils
 import user_manual
 from sqlite_utils import get_apsw_connection
 
@@ -104,7 +105,8 @@ class ContactsOverviewGUI(Gtk.Builder):
 			try:
 				width = self.get_object(column).get_width()
 			except Exception as e:
-				self.show_message("On column %s\n %s" % (column, str(e)))
+				gui_utils.show_error(self.window, "On column %s\n%s"
+														% (column, e))
 				continue
 			c.execute("REPLACE INTO contact_overview (widget_id, size) "
 						"VALUES (?, ?)", (column, width))

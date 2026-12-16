@@ -21,6 +21,7 @@ from dateutils import DateTimeCalendar
 from db import transactor
 from db_connection import DB
 from constants import ui_directory
+from money import amount_so_far
 import user_manual
 
 UI_FILE = ui_directory + "/deposits.ui"
@@ -120,7 +121,8 @@ class GUI:
 				total_checks += 1
 		self.builder.get_object('label6').set_label('${:,.2f}'.format(self.deposit_amount))
 		self.builder.get_object('label7').set_label(str(total_checks))
-		self.deposit_amount += Decimal(self.builder.get_object('spinbutton1').get_text())
+		self.deposit_amount += amount_so_far(
+						self.builder.get_object('spinbutton1').get_text())
 		self.builder.get_object('label3').set_label('${:,.2f}'.format(self.deposit_amount))
 
 	def checking_account_combo_changed (self, combo):

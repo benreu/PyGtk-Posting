@@ -236,5 +236,28 @@ class DocumentsTest(DBTestCase):
 		self.assertEqual(self.lines(),
 						[(self.product_id, Decimal(12), PRICE, 12 * PRICE)])
 
+	def test_choosing_a_retailer_saves_it(self):
+		"it called a save_document_line that did not exist"
+		self.add_line(self.product_id, 1, 1)
+		gui = self.window()
+		row = next(row for row in gui.customer_store
+								if int(row[0]) == self.customer_id)
+		gui.retailer_changed(None, '0', row.iter)
+		self.assertEqual(self.one("SELECT retailer_id FROM document_items "
+							"WHERE document_id = %s", (self.document_id,)),
+						self.customer_id)
+
+	def test_a_typed_retailer_saves_it(self):
+		self.add_line(self.product_id, 1, 1)
+		gui = self.window()
+		row = next(row for row in gui.customer_store
+								if int(row[0]) == self.customer_id)
+		gui.builder.get_object('treeview-selection').select_path(0)
+		gui.retailer_match_selected(gui.retailer_completion,
+									gui.customer_store, row.iter)
+		self.assertEqual(self.one("SELECT retailer_id FROM document_items "
+							"WHERE document_id = %s", (self.document_id,)),
+						self.customer_id)
+
 if __name__ == '__main__':
 	unittest.main()

@@ -24,6 +24,7 @@ from decimal import Decimal
 from dateutils import DateTimeCalendar
 from db_connection import DB, broadcaster
 from constants import ui_directory
+from money import amount_so_far
 import user_manual
 from accounts import expense_tree
 import admin_utils
@@ -56,6 +57,7 @@ class GUI(Gtk.Builder):
 		self.voided_cheque_calendar.set_relative_to(self.get_object('entry5'))
 		self.voided_cheque_date = None
 		self.account_number = 0
+		self.reconciled_total = Decimal('0.00') # until an account is chosen
 		self.bank_transaction_store = self.get_object(
 											'bank_transaction_store')
 		self.bank_account_store = self.get_object(
@@ -325,7 +327,8 @@ class GUI(Gtk.Builder):
 
 	def account_statement_difference(self ):
 		button = self.get_object('button1')
-		statement_amount = Decimal(self.get_object('spinbutton1').get_text())
+		statement_amount = amount_so_far(
+								self.get_object('spinbutton1').get_text())
 		diff = statement_amount - self.reconciled_total
 		self.get_object('entry4').set_text('${:,.2f}'.format(diff))
 		if diff == Decimal('0.00') and statement_amount != Decimal('0.00'):

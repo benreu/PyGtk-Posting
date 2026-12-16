@@ -24,6 +24,8 @@ from db.transactor import VendorPayment, post_purchase_order_accounts
 from db.transactor import purchase_order_correction_blocked
 from db_connection import DB
 from constants import ui_directory, template_dir
+from money import typed_amount
+import gui_utils
 import user_manual
 
 class Item(object):#this is used by py3o library see their example for more info
@@ -447,7 +449,10 @@ class GUI:
 		self.builder.get_object('label13').set_label(self.amount_text)
 
 	def multi_payment_spin_amount_edited (self, renderer, path, text):
-		self.c_c_multi_payment_store[path][0] = Decimal(text)
+		amount = gui_utils.typed(self.window, typed_amount, text)
+		if amount is None:
+			return
+		self.c_c_multi_payment_store[path][0] = amount
 		self.calculate_multi_payment_amount ()
 		
 	def add_multi_payment_button_clicked (self, button):

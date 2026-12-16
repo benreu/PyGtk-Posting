@@ -21,10 +21,11 @@ from decimal import Decimal
 from db.transactor import DoubleEntryTransaction
 from db_connection import DB
 from constants import ui_directory
+from money import typed_amount
+import gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/double_entry_transaction.ui"
-TWO_PLACES = Decimal('0.01')
 
 class DoubleEntryTransactionGUI (Gtk.Builder):
 	def __init__(self):
@@ -148,7 +149,10 @@ class DoubleEntryTransactionGUI (Gtk.Builder):
 
 	def debit_amount_edited (self, cellrenderertext, path, text):
 		store = self.get_object('debit_store')
-		store[path][0] = str(Decimal(text).quantize(TWO_PLACES))
+		typed = gui_utils.typed(self.window, typed_amount, text)
+		if typed is None:
+			return
+		store[path][0] = str(typed)
 		amount = Decimal()
 		for row in store:
 			amount += Decimal(row[0])
@@ -198,7 +202,10 @@ class DoubleEntryTransactionGUI (Gtk.Builder):
 
 	def credit_amount_edited (self, cellrenderertext, path, text):
 		store = self.get_object('credit_store')
-		store[path][0] = str(Decimal(text).quantize(TWO_PLACES))
+		typed = gui_utils.typed(self.window, typed_amount, text)
+		if typed is None:
+			return
+		store[path][0] = str(typed)
 		amount = Decimal()
 		for row in store:
 			amount += Decimal(row[0])

@@ -20,6 +20,8 @@ from gi.repository import Gtk, GLib
 from decimal import Decimal
 from db_connection import DB, broadcaster
 from constants import ui_directory
+from money import typed_amount
+import gui_utils
 import user_manual
 from accounts import all_accounts_tree
 
@@ -75,10 +77,13 @@ class EditGlEntryGUI(Gtk.Builder):
 		celleditable.set_property('numeric', True)
 
 	def amount_edited (self, cellrenderertext, path, text):
+		amount = gui_utils.typed(self.window, typed_amount, text)
+		if amount is None:
+			return
 		model = self.get_object('gl_entry_store')
 		iter_ = model.get_iter(path)
-		model[iter_][1] = float(text)
-		model[iter_][2] = text
+		model[iter_][1] = float(amount)
+		model[iter_][2] = str(amount)
 		self.check_amount_validity()
 
 	def date_edited (self, cellrenderertext, path, text):

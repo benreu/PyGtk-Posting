@@ -136,7 +136,7 @@ class VendorHistoryGUI:
 
 	def admin_changed (self, broadcast_object, value):
 		self.builder.get_object('edit_mode_checkbutton').set_active(False)
-		self.get_object('edit_attachment_menuitem').set_visible(False)
+		self.builder.get_object('edit_attachment_menuitem').set_visible(False)
 	
 	def edit_mode_toggled (self, checkmenuitem):
 		if checkmenuitem.get_active() == False:

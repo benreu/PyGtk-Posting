@@ -29,7 +29,9 @@
     description of their invoice.</p></item>
     <item><p>Change each line's <gui>Qty</gui> and <gui>Price</gui> to what
     the vendor actually invoiced. A sum such as <input>2x12</input> works in
-    <gui>Qty</gui>; see <link xref="qty_arithmetic"/>.</p></item>
+    <gui>Qty</gui>, and in both prices; see <link xref="qty_arithmetic"/>.
+    Typing an <gui>Ext Price</gui> works out the <gui>Price</gui> from it,
+    which needs a quantity.</p></item>
     <item><p>Choose an <gui>Expense Account</gui> for any line that has none.
     Until every line has one, the save button reads <gui>Missing expense
     account</gui>.</p></item>
@@ -60,7 +62,8 @@
   opens the list of expense products to add one; see <link
   xref="expense_products"/>.</p>
   <p><gui>Calculate cost</gui> spreads the expense lines evenly over every
-  unit ordered, into <gui>Calculated cost</gui>.
+  unit ordered, into <gui>Calculated cost</gui>. It says so when the order has
+  nothing but expenses on it.
   Or type a <gui>Surcharge</gui> on a line, as an amount per unit or a
   percent such as <input>5%</input>.</p>
   </section>

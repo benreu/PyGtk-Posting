@@ -16,13 +16,14 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib, GObject
-from decimal import Decimal, ROUND_HALF_UP
-from money import to_cents, is_whole_cents, split_evenly
+from decimal import Decimal
+from money import amount_so_far, is_whole_cents, split_evenly, to_cents, typed_amount
 from dateutils import DateTimeCalendar
 from check_writing import get_written_check_amount_text, get_check_number
 from db import transactor
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import gui_utils, calculator
 import user_manual
 from accounts import expense_list, expense_tree
 import subprocess, printing
@@ -173,7 +174,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		if lines == 0:
 			return
 		percentage = Decimal('100') / lines
-		invoice_amount = self.get_object('spinbutton1').get_text()
+		invoice_amount = amount_so_far(self.get_object('spinbutton1').get_text())
 		# whole cents that add up to the amount, the odd cent on the top rows
 		amounts = split_evenly(invoice_amount, lines)
 		for row, amount in zip(self.expense_percentage_store, amounts):
@@ -185,7 +186,9 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		self.add_expense_totals ()
 
 	def expense_amount_edited (self, renderer, path, text):
-		value = Decimal(text).quantize(Decimal('0.01'), rounding = ROUND_HALF_UP)
+		value = gui_utils.typed(self.window, typed_amount, text)
+		if value is None:
+			return
 		self.expense_percentage_store[path][1] = value
 		self.add_expense_totals ()
 
@@ -194,10 +197,13 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		cellrenderer.set_property("text" , str(price))
 
 	def percent_render_edited (self, renderer, path, text):
-		self.expense_percentage_store[path][0] = int(text)
-		invoice_amount = self.get_object('spinbutton1').get_text()
-		percent = Decimal(text) / Decimal('100')
-		split_amount = Decimal(invoice_amount) * percent
+		percentage = gui_utils.typed(self.window, calculator.whole, text)
+		if percentage is None:
+			return
+		self.expense_percentage_store[path][0] = percentage
+		invoice_amount = amount_so_far(self.get_object('spinbutton1').get_text())
+		percent = Decimal(percentage) / Decimal('100')
+		split_amount = invoice_amount * percent
 		self.expense_percentage_store[path][1] = to_cents(split_amount)
 		self.add_expense_totals ()
 
@@ -238,6 +244,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		treeview_model[path][3] = account_name
 		treeview_model[path][4] = account_path
 		self.check_if_all_entries_valid()
+		return gui_utils.entry_gone(entrycompletion)
 
 	def remark_edited (self, cellrenderertext, path, text):
 		self.expense_percentage_store[path][5] = text
@@ -279,7 +286,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		if self.date == None:
 			self.set_button_message('No date selected')
 			return
-		invoice_amount = Decimal(self.get_object('spinbutton1').get_text())
+		invoice_amount = amount_so_far(self.get_object('spinbutton1').get_text())
 		if invoice_amount == 0.00:
 			self.set_button_message('No invoice amount')
 			return

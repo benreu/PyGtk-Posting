@@ -176,5 +176,41 @@ class SaveAndPayTest(DBTestCase):
 		self.messaged.assert_called_once()
 		self.assertEqual(gui.purchase_order_items_store[0][1], 5)
 
+	def test_an_ext_price_works_out_the_price(self):
+		gui = self.window()
+		gui.ext_price_edited(None, '0', '20')
+		row = gui.purchase_order_items_store[0]
+		self.assertEqual((row[5], row[6]), (4, Decimal('20.00')))
+
+	def test_an_ext_price_for_no_quantity_is_refused(self):
+		gui = self.window()
+		gui.qty_edited(None, '0', '0')
+		with mock.patch('gui_utils.message') as message:
+			gui.ext_price_edited(None, '0', '20')
+		message.assert_called_once()
+		row = gui.purchase_order_items_store[0]
+		self.assertEqual((row[5], row[6]), (3, 0))
+
+	def test_prices_that_are_not_numbers_are_refused(self):
+		gui = self.window()
+		for edited in (gui.ext_price_edited, gui.price_edited):
+			with mock.patch('gui_utils.message') as message:
+				edited(None, '0', 'three')
+				message.assert_called_once()
+				edited(None, '0', '') # emptied: leave it as it was
+				message.assert_called_once()
+		row = gui.purchase_order_items_store[0]
+		self.assertEqual((row[5], row[6]), (3, 15))
+
+	def test_expenses_with_nothing_to_spread_them_over_say_so(self):
+		self.cursor.execute("UPDATE products SET expense = True WHERE id = "
+							"(SELECT product_id FROM purchase_order_items "
+							"WHERE id = %s)", (self.line_id,))
+		self.DB.commit()
+		gui = self.window()
+		with mock.patch('gui_utils.message') as message:
+			gui.calculate_cost_clicked(None)
+		message.assert_called_once()
+
 if __name__ == '__main__':
 	unittest.main()

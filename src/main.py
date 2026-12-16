@@ -45,8 +45,10 @@ def main_app (log_file, database, dev_mode):
 	import gi
 	gi.require_version('Gtk', '3.0')
 	from gi.repository import Gtk, GLib
-	import traceback_handler
+	import traceback_handler, gui_utils
 	traceback_handler.install()
+	gui_utils.install_readable_messages()
+	gui_utils.install_readable_tooltips()
 	import constants
 	import db_connection
 	constants.log_file = log_file

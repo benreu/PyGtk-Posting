@@ -24,6 +24,7 @@ from dateutils import DateTimeCalendar
 from pricing import get_customer_product_price
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import gui_utils
 import user_manual
 import calculator
 
@@ -399,7 +400,8 @@ class DocumentGUI:
 		model, path = selection.get_selected_rows()
 		self.documents_store[path][7] = int(retailer_id)
 		self.documents_store[path][8] = retailer_name
-		self.save_document_line (path)
+		self.save_retailer (path)
+		return gui_utils.entry_gone(completion)
 
 	def retailer_match_func(self, completion, key, iter):
 		for text in key.split():
@@ -412,8 +414,16 @@ class DocumentGUI:
 		retailer_name = self.customer_store[_iter][1]
 		self.documents_store[path][7] = int(retailer_id)
 		self.documents_store[path][8] = retailer_name
-		self.save_document_line (path)
-		
+		self.save_retailer (path)
+
+	def save_retailer (self, path):
+		line = self.documents_store[path]
+		cursor = DB.cursor()
+		cursor.execute("UPDATE document_items SET retailer_id = %s "
+							"WHERE id = %s", (line[7], line[0]))
+		cursor.close()
+		DB.commit()
+
 	################## start price
 
 	def s_price_edited (self, widget, path, text):
@@ -476,6 +486,7 @@ class DocumentGUI:
 		selection = self.builder.get_object('treeview-selection')
 		model, path = selection.get_selected_rows ()
 		self.product_selected (product_id, path)
+		return gui_utils.entry_gone(completion)
 		
 	def product_renderer_changed (self, widget, path, iter_):
 		product_id = self.product_store[iter_][0]

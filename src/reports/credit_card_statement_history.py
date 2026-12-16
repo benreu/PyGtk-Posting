@@ -22,6 +22,7 @@ from threading import Thread
 import time
 from db_connection import DB, broadcaster, background_connection
 from constants import ui_directory
+import psycopg2
 import user_manual
 import admin_utils
 import logging

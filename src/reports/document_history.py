@@ -21,6 +21,7 @@ from decimal import Decimal
 import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, is_admin
+import gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/reports/document_history.ui"
@@ -63,7 +64,7 @@ class DocumentHistoryGUI(Gtk.Builder):
 		cursor.close()
 		DB.rollback()
 		if is_admin == True:
-			self.get_object('treeview2').set_tooltip_column(0)
+			gui_utils.set_tooltip_column(self.get_object('treeview2'), 0)
 		self.product_name = ''
 		self.product_ext_name = ''
 		self.remark = ''

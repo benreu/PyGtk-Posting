@@ -21,6 +21,7 @@ from dateutils import DateTimeCalendar
 import spell_check
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import gui_utils
 import user_manual
 import logging
 
@@ -327,6 +328,7 @@ class ResourceManagementGUI:
 		cursor.close()
 		DB.commit()
 		self.populate_resource_store()
+		return gui_utils.entry_gone(completion)
 
 	def contact_editing_started (self, renderer_combo, combobox, path):
 		entry = combobox.get_child()

@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 import os, sys
 # the harness is a directory up, beside the other test folders; its
 # own directory is here as well, for the fixtures a folder shares
@@ -120,6 +121,26 @@ class IncomingInvoiceEqualizeTest(DBTestCase):
 		self.store[1][1] = Decimal('49.34')
 		self.gui.add_expense_totals()
 		self.assertTrue(self.cash_button().get_sensitive())
+
+	def test_what_is_not_a_number_leaves_the_row_as_it_was(self):
+		self.rows(1, 10.00)
+		self.gui.expense_amount_edited(None, '0', '10')
+		for edited in (self.gui.expense_amount_edited,
+						self.gui.percent_render_edited):
+			with mock.patch('gui_utils.message') as message:
+				edited(None, '0', 'half')
+			message.assert_called_once()
+		self.assertEqual(self.amounts(), [Decimal('10.00')])
+		self.assertTrue(self.cash_button().get_sensitive())
+
+	def test_an_emptied_invoice_amount_can_not_be_paid(self):
+		self.rows(1, 10.00)
+		self.gui.expense_amount_edited(None, '0', '10')
+		self.gui.get_object('spinbutton1').set_text('')
+		self.gui.add_expense_totals()
+		self.assertFalse(self.cash_button().get_sensitive())
+		self.gui.equalize_amounts_clicked(None)
+		self.assertEqual(self.amounts(), [Decimal('0.00')])
 
 if __name__ == '__main__':
 	unittest.main()

@@ -19,6 +19,8 @@ from gi.repository import Gtk, GObject
 from db_connection import DB
 import product_name_rules
 from constants import ui_directory
+from money import typed_amount
+import gui_utils, psycopg2
 import user_manual
 import logging
 
@@ -80,7 +82,10 @@ class GUI(Gtk.Builder):
 		self.save_expense_product (path)
 
 	def product_expense_spin_value_edited (self, spin, path, value):
-		self.expense_products_store[path][2] = float(value)
+		cost = gui_utils.typed(self.window, typed_amount, value)
+		if cost is None:
+			return
+		self.expense_products_store[path][2] = float(cost)
 		self.save_expense_product (path)
 
 	def save_expense_product (self, path):

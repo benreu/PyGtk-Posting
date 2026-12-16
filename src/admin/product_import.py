@@ -21,6 +21,7 @@ from xlrd.biffh import XLRDError
 from psycopg2 import IntegrityError
 from db_connection import DB
 from constants import ui_directory
+import gui_utils, calculator
 import user_manual
 import product_name_rules
 import logging
@@ -251,11 +252,14 @@ class ProductsImportGUI(Gtk.Builder):
 		model[path][col_index] = new_text
 
 	def float_renderer_edited (self, text_renderer, path, new_text):
+		number = gui_utils.typed(self.window, calculator.evaluate, new_text)
+		if number is None:
+			return
 		treeview = self.get_object('xls_treeview')
 		path, column = treeview.get_cursor()
 		model = treeview.get_model ()
 		col_index = column.get_sort_column_id()
-		model[path][col_index] = float(new_text)
+		model[path][col_index] = float(number)
 
 	def boolean_renderer_toggled (self, toggle_renderer, path):
 		treeview = self.get_object('xls_treeview')

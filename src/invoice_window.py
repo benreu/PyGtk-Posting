@@ -27,6 +27,7 @@ import spell_check
 import calculator
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import gui_utils
 import user_manual
 
 log = logging.getLogger(__name__)
@@ -1360,6 +1361,7 @@ class InvoiceGUI:
 		selection = self.builder.get_object('invoice_selection')
 		model, path = selection.get_selected_rows()
 		self.product_selected (product_id, path)
+		return gui_utils.entry_gone(completion)
 
 	def product_renderer_started (self, renderer, combo, path):
 		completion = self.builder.get_object('product_completion')

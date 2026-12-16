@@ -20,6 +20,7 @@ import logging, psycopg2
 from dateutils import DateTimeCalendar
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import gui_utils
 import user_manual
 import calculator
 from inventory import inventorying
@@ -79,6 +80,7 @@ class CreditMemoGUI:
 		if path == []:
 			return
 		self.update_product_row (path, invoice_item_id)
+		return gui_utils.entry_gone(completion)
 
 	def product_renderer_changed (self, combo, path, tree_iter):
 		invoice_item_id = self.product_store[tree_iter][0]

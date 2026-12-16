@@ -5,7 +5,8 @@ import os, sys, random
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 								'..', '..', 'src'))
 
-from money import to_cents, is_whole_cents, split_evenly
+from money import (to_cents, is_whole_cents, split_evenly, typed_amount,
+					amount_so_far)
 
 
 class SplitEvenlyTest(unittest.TestCase):
@@ -70,6 +71,48 @@ class CentsTest(unittest.TestCase):
 		self.assertTrue(is_whole_cents('49.350'))
 		self.assertTrue(is_whole_cents(Decimal('0E-30')))
 		self.assertFalse(is_whole_cents('49.345'))
+
+
+class TypedTest(unittest.TestCase):
+	'''what somebody typed into an amount cell. Decimal on its own raised on
+	most of it and took nan, which numeric(12,2) stores'''
+
+	def test_an_amount_comes_back_in_whole_cents(self):
+		for text, amount in (('5', '5.00'), (' 49.345 ', '49.35'),
+							('-3.5', '-3.50'), ('.5', '0.50'),
+							('12.50*3', '37.50'), ('100/3', '33.33')):
+			self.assertEqual(str(typed_amount(text)), amount, text)
+
+	def test_it_is_read_as_people_write_it(self):
+		for text in ('$1,234,567.50', '1,234,567.50', '1234567.5'):
+			self.assertEqual(typed_amount(text), Decimal('1234567.50'), text)
+
+	def test_a_misplaced_comma_is_not_a_thousands_comma(self):
+		# 12,50 read as 1250 would be a hundred times what was meant
+		for text in ('12,50', '1,2345', '1234,567', '1,,234', '1.234,567'):
+			with self.assertRaises(ValueError, msg = text):
+				typed_amount(text)
+
+	def test_what_is_no_amount_is_named_as_typed(self):
+		for text in ('', 'ten', 'nan', 'inf', '1e5', '5/0', '$'):
+			with self.assertRaises(ValueError, msg = text) as caught:
+				typed_amount(text)
+			self.assertEqual(str(caught.exception),
+							"'%s' is not an amount of money" % text)
+
+	def test_a_price_can_be_finer_than_a_cent(self):
+		self.assertEqual(str(typed_amount('0.12345', Decimal('0.0001'))),
+						'0.1235')
+
+	def test_an_unfinished_entry_counts_as_nothing(self):
+		for text in ('', '-', '.', 'nan', 'inf', '12.5x'):
+			self.assertEqual(amount_so_far(text), 0, text)
+		self.assertEqual(amount_so_far('12.5'), Decimal('12.5'))
+
+	def test_a_check_takes_no_more_than_posting_does(self):
+		# posting reads the entry with Decimal, which refuses these
+		for text in ('$5', '1,234.50', '2*3'):
+			self.assertEqual(amount_so_far(text), 0, text)
 
 if __name__ == '__main__':
 	unittest.main()

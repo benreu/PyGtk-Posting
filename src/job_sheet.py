@@ -22,6 +22,7 @@ import subprocess
 from invoice_window import create_new_invoice 
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import gui_utils
 import user_manual
 import printing
 import calculator
@@ -124,6 +125,7 @@ class JobSheetGUI(Gtk.Builder):
 		selection = self.get_object('treeview-selection1')
 		model, path = selection.get_selected_rows()
 		self.product_selected(path, product_id, product_name)
+		return gui_utils.entry_gone(completion)
 
 	def product_combo_changed (self, combo, path, tree_iter):
 		product_id = self.product_store.get_value (tree_iter, 0)

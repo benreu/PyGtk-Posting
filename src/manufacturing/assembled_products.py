@@ -19,6 +19,7 @@ from gi.repository import Gtk, Gdk, GLib
 import os, sys
 from db_connection import DB, broadcaster
 from constants import ui_directory, PRODUCT_LOCK_CLASSID
+import gui_utils
 import user_manual
 import calculator
 from pricing import MarkupPriceGrid
@@ -191,6 +192,7 @@ class AssembledProductsGUI:
 		model, path = self.builder.get_object('treeview-selection2').get_selected_rows()
 		tree_iter = self.assembly_store.get_iter(path)
 		self.set_assembly_product (tree_iter, product_id, product_name)
+		return gui_utils.entry_gone(completion)
 
 	def product_combo_editing_started (self, combo_renderer, combo, path):
 		entry = combo.get_child()

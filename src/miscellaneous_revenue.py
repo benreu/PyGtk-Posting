@@ -21,6 +21,8 @@ from db.transactor import MiscRevenueTransaction
 from dateutils import DateTimeCalendar
 from db_connection import DB, broadcaster
 from constants import ui_directory
+from money import typed_amount
+import gui_utils
 import user_manual
 from accounts import revenue_account, revenue_list
 from payment_entry_panel import PaymentMethodEntry
@@ -268,14 +270,18 @@ class MiscellaneousRevenueGUI:
 		treeview_model[path][1] = account_name
 		treeview_model[path][2] = account_path
 		self.check_if_all_entries_valid()
+		return gui_utils.entry_gone(entrycompletion)
 
 	def revenue_account_editing_started (self, cellrenderer, editable, path):
 		entry = editable.get_child()
 		entry.set_completion(self.builder.get_object('account_completion'))
 
 	def revenue_amount_edited (self, cellrenderertext, path, text):
+		amount = gui_utils.typed(self.window, typed_amount, text)
+		if amount is None:
+			return
 		model = self.builder.get_object('revenue_store')
-		model[path][3] = '{:.2f}'.format(float(text))
+		model[path][3] = str(amount)
 		self.check_if_all_entries_valid()
 
 	def revenue_amount_editing_started (self, cellrenderer, editable, path):

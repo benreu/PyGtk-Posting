@@ -33,6 +33,8 @@ from db.transactor import move_purchase_order_item_blocked
 from db.transactor import create_draft_purchase_order
 from db_connection import DB
 from constants import ui_directory
+from money import typed_amount
+import gui_utils
 import user_manual
 import calculator
 from pricing import MarkupPriceGrid
@@ -418,6 +420,11 @@ class GUI(Gtk.Builder):
 							(self.purchase_order_id,))
 		qty = cursor.fetchone()[0]
 		cursor.close()
+		if not qty: # only expenses on it, or nothing received
+			DB.rollback()
+			gui_utils.show_error(self.window, "There is nothing on this "
+									"purchase order to add the expenses to.")
+			return
 		expense_adder = expense / qty
 		for index, row in enumerate (self.purchase_order_items_store):
 			if row[10] == True: #expense product
@@ -599,9 +606,15 @@ class GUI(Gtk.Builder):
 		self.calculate_row_amounts (path)
 
 	def ext_price_edited (self, renderer, path, text):
-		ext_price = Decimal(text)
-		self.purchase_order_items_store[path][6] = ext_price
+		ext_price = gui_utils.typed(self.window, typed_amount, text)
+		if ext_price is None:
+			return
 		qty = Decimal(self.purchase_order_items_store[path][1])
+		if qty == 0:
+			gui_utils.show_error(self.window, "There is no price for a quantity "
+								"of 0. Fill in the quantity first.")
+			return
+		self.purchase_order_items_store[path][6] = ext_price
 		price = ext_price / qty
 		self.purchase_order_items_store[path][5] = price
 		self.calculate_totals ()
@@ -622,8 +635,12 @@ class GUI(Gtk.Builder):
 		self.save_line_item (path)
 
 	def price_edited(self, widget, path, text):
-		t = Decimal(text).quantize(self.price_places, rounding = ROUND_HALF_UP)
-		self.purchase_order_items_store[path][5] = t
+		price = gui_utils.typed(self.window,
+							lambda text: typed_amount(text, self.price_places),
+							text)
+		if price is None:
+			return
+		self.purchase_order_items_store[path][5] = price
 		self.calculate_row_amounts (path)
 		line = self.purchase_order_items_store[path]
 		if line[10] == False: #expense products do not have a cost
