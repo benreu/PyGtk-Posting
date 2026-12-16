@@ -21,13 +21,20 @@
   an active one.</p>
 
   <steps>
-    <item><p>Type the new year's <gui>Name</gui>, and type or
-    <link xref="dates">choose</link> its <gui>Start date</gui> and <gui>End
-    date</gui>.</p></item>
+    <item><p>The year after the last one is already filled in. Change its
+    <gui>Name</gui>, <gui>Start date</gui> or <gui>End date</gui> if yours is
+    different; see <link xref="dates"/>.</p></item>
     <item><p>Click <gui>Create new fiscal year</gui>, and confirm. A fiscal
     year cannot be cancelled or have its dates changed afterwards, so check
     them first.</p></item>
   </steps>
+
+  <p>A year cannot end before it starts or share a day with another year. The
+  button then says what is wrong, such as <gui>Overlaps fiscal year
+  2026</gui>.</p>
+
+  <p>Create each year before its first day. Until then the dates in it are
+  refused.</p>
 
   <p>Click a year's name to rename it. Uncheck <gui>Active</gui> to close a
   year once its books are final: dates in it are then refused where something
