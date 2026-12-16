@@ -17,7 +17,7 @@
 
 from gi.repository import Gtk, GLib
 import ipaddress, threading
-from db import transactor
+from db import time_zone, transactor
 from db_connection import DB
 from constants import ui_directory
 import user_manual
@@ -70,6 +70,7 @@ class GUI():
 			self.builder.get_object('spinbutton6').set_value(row[10])
 		cursor.close()
 		self.load_precision()
+		self.load_time_zone()
 		self.time_clock_store = self.builder.get_object('time_clock_projects_store')
 		self.document_type_store = self.builder.get_object('document_type_store')
 		self.populate_time_clock_projects ()
@@ -127,6 +128,25 @@ class GUI():
 			DB.commit()
 			self.load_precision ()
 		dialog.hide()
+
+	def load_time_zone (self):
+		clocks = time_zone.Clocks()
+		button = self.builder.get_object('time_zone_button')
+		button.set_sensitive(not clocks.agree())
+		if clocks.agree():
+			text = clocks.database_zone
+			button.set_tooltip_text("This computer keeps the same time")
+		else:
+			text = "%s, but this computer is in %s" % (clocks.database_zone,
+														clocks.computer_zone)
+			button.set_tooltip_text(clocks.consequence())
+		self.builder.get_object('time_zone_label').set_text(text)
+
+	def time_zone_clicked (self, button):
+		if time_zone.ask(self.window, time_zone.Clocks()):
+			self.load_time_zone()
+			# the example beside the format, by the new clock
+			self.date_with_time_changed(self.builder.get_object('entry8'))
 
 	def date_entry_changed (self, entry):
 		format = entry.get_text()

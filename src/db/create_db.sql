@@ -918,10 +918,10 @@ CREATE TABLE incoming_invoices_gl_entry_expenses_ids (
 );
 
 --CREATE TABLE log.products
-CREATE TABLE log.products (LIKE public.products INCLUDING DEFAULTS, date_edited timestamp NOT NULL DEFAULT now());
+CREATE TABLE log.products (LIKE public.products INCLUDING DEFAULTS, date_edited timestamptz NOT NULL DEFAULT now());
 
 --CREATE TABLE log.contacts
-CREATE TABLE log.contacts (LIKE public.contacts INCLUDING DEFAULTS, date_edited timestamp NOT NULL DEFAULT now());
+CREATE TABLE log.contacts (LIKE public.contacts INCLUDING DEFAULTS, date_edited timestamptz NOT NULL DEFAULT now());
 
 --CREATE TABLE public.budgets
 CREATE TABLE public.budgets (

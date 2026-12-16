@@ -14,6 +14,8 @@
 # test that would connect.
 
 import os, sys, threading, unittest
+from datetime import datetime, timezone
+from email import message_from_bytes, policy
 from unittest import mock
 
 # the harness is a directory up, beside the other test folders; its
@@ -25,7 +27,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)),
 import harness
 import mail_schema
 from mail_schema import MailTestCase
-import credentials, emailing
+import credentials, emailing, imap_sync, mbox_import
 from test_emailing import account
 
 
@@ -429,6 +431,22 @@ class SentDateTest (unittest.TestCase):
 		message = emailing.build(account(), ['a@b.com'], 's', 'b')
 		del message['Date']
 		self.assertIsNone(emailing.sent_date(message))
+
+	def test_a_date_without_a_zone_is_utc (self):
+		# or the database would take it for a time in its own zone. -0000 is
+		# how mail says UTC without saying where it was written
+		noon = datetime(2025, 1, 1, 12, tzinfo = timezone.utc)
+		for written in ('Wed, 1 Jan 2025 12:00:00 -0000',
+						'Wed, 1 Jan 2025 12:00:00',
+						'Wed, 1 Jan 2025 07:00:00 -0500'):
+			raw = b'Date: ' + written.encode() + b'\n\nbody'
+			for module, message in (
+					(emailing, message_from_bytes(raw, policy = policy.default)),
+					(imap_sync, message_from_bytes(raw, policy = policy.default)),
+					(imap_sync, message_from_bytes(raw)),
+					(mbox_import, message_from_bytes(raw))):
+				with self.subTest(written = written, module = module.__name__):
+					self.assertEqual(module.sent_date(message), noon)
 
 	def test_an_unreadable_date_is_not_an_error (self):
 		message = emailing.build(account(), ['a@b.com'], 's', 'b')

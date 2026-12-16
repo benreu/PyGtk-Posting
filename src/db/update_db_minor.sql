@@ -1914,3 +1914,27 @@ BEGIN
 		WHERE function = 'credit_card_payment' AND holding IS NOT NULL;
 END
 $$;
+
+--0.7.46
+/* When a contact or a product was changed is kept without a time zone, in two
+   tables where everything else has one. The old times are read in the zone the
+   database has now, so this has to come before that zone is changed, which
+   Posting offers to do right after the upgrade. Where the server's own zone
+   was changed before, older times stay off by the difference; no window shows
+   them. */
+DO $$
+DECLARE
+	logged text;
+BEGIN
+	FOREACH logged IN ARRAY ARRAY['contacts', 'products'] LOOP
+		IF EXISTS (SELECT 1 FROM information_schema.columns WHERE
+					(table_schema, table_name, column_name, data_type) =
+					('log', logged, 'date_edited',
+								'timestamp without time zone')) THEN
+			EXECUTE format('ALTER TABLE log.%I
+								ALTER COLUMN date_edited TYPE timestamptz',
+								logged);
+		END IF;
+	END LOOP;
+END
+$$;

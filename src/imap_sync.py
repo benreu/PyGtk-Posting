@@ -187,9 +187,9 @@ def sent_date (parsed):
 		return None
 	stamp = getattr(header, 'datetime', None)
 	if stamp != None:
-		return stamp
+		return emailing.in_utc(stamp)
 	try:
-		return parsedate_to_datetime(str(header))
+		return emailing.in_utc(parsedate_to_datetime(str(header)))
 	except (TypeError, ValueError):
 		return None
 

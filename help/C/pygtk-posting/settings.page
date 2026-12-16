@@ -80,7 +80,10 @@
     <item><title><gui>Time Format</gui></title>
     <p>How dates, and dates with times, are written everywhere. The example
     beside each box shows today in that format, or <gui>#Error</gui> if the
-    format cannot be used.</p></item>
+    format cannot be used.</p>
+    <p><gui>Time zone</gui> is the one the database goes by.
+    <gui>Change...</gui> can be clicked when this computer keeps another, and
+    asks the question in <link xref="dates#zone"/>.</p></item>
   </terms>
   </section>
 

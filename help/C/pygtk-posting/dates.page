@@ -5,8 +5,8 @@
   <info>
   <link type="guide" xref="index#basics"/>
   <link type="seealso" xref="fiscal_years"/>
-  <desc>Type a date or choose it from the calendar, and what red and amber
-  mean.</desc>
+  <desc>Type a date or choose it from the calendar, what red and amber mean,
+  and the time zone the books go by.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
       <email>pygtk.posting@gmail.com</email>
@@ -74,6 +74,33 @@
   <p>Windows that post nothing take any date: reports, statements, the bank's
   closing date, documents, correspondence, serial numbers, employees, and
   everything under <gui>Resources</gui>.</p>
+  </section>
+
+  <section id="zone">
+  <title>When the database and the computer disagree</title>
+  <p>Many dates are filled in by the database, such as the day an invoice was
+  printed. The database has a time zone of its own, the same for every computer
+  that uses it. If it is not the one this computer keeps, PyGtk Posting says so
+  when it starts, with the time on both clocks. A database on UTC is already on
+  tomorrow when it is seven in the evening in New York.</p>
+  <terms>
+    <item><title><gui>Leave it as it is</gui></title>
+    <p>Nothing changes, and this computer does not ask again until one of the
+    two time zones changes.</p></item>
+    <item><title><gui>Change the database to</gui> this computer's
+    zone</title>
+    <p>Asks for the admin login, because it is for everybody. The other
+    computers follow when PyGtk Posting is next started on them. Dates already
+    saved stay as they are. Times already saved are the same moments, shown in
+    the new zone.</p></item>
+  </terms>
+  <p>To decide later, close the question, or use <gui>Change...</gui> under
+  <gui>General</gui> in <link xref="settings"/>.</p>
+  <p>A computer that is in another time zone than the company should leave it.
+  Dates that PyGtk Posting takes from that computer's own clock, such as the
+  one a new invoice starts with, still go by that computer.</p>
+  <p>The time zone is not part of a backup. After a backup is restored into a
+  new database the question may come again.</p>
   </section>
 
 </page>

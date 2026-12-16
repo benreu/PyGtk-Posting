@@ -40,6 +40,7 @@ an address link to neither, and the count is reported rather than hidden.'''
 from email.header import decode_header, make_header
 from email.utils import getaddresses, parsedate_to_datetime
 import email.errors, mailbox
+from emailing import in_utc
 from imap_sync import BODY_TEXT_LIMIT
 
 # how many messages are written before a commit. Small enough that a failure
@@ -133,7 +134,7 @@ def sent_date (message):
 	if raw == None:
 		return None
 	try:
-		return parsedate_to_datetime(str(raw))
+		return in_utc(parsedate_to_datetime(str(raw)))
 	except (TypeError, ValueError, OverflowError):
 		return None
 

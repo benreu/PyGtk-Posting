@@ -111,6 +111,14 @@ class MainGUI :
 		GLib.timeout_add_seconds(3600, self.check_date_reminders_timer)
 		self.start_fax_watcher ()
 		self.start_mail_watcher()
+		# idle, so that it comes once the main loop runs: an upgrade that was
+		# turned down has asked that loop to quit, and is not followed by this
+		GLib.idle_add(self.check_time_zone)
+
+	def check_time_zone (self):
+		from db import time_zone
+		if time_zone.check(self.window):
+			self.initial_load() # what is due today, by the new zone
 
 	def start_fax_watcher (self):
 		'''jobs printed to the fax queue from any program are held there, and

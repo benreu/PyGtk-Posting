@@ -41,6 +41,7 @@ from gi.repository import Gtk, GLib
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr, make_msgid, formatdate, \
 						parsedate_to_datetime
+from datetime import timezone
 import mimetypes, re, smtplib, ssl, threading
 from db_connection import DB
 import credentials
@@ -205,6 +206,14 @@ def _said (error):
 		return message.decode('utf-8', 'replace').strip()
 	return str(error)
 
+def in_utc (stamp):
+	'''A message dated -0000, or with no zone at all, reads as a time without
+	one. Mail means UTC by that. Saved as it is, it would be taken for a time in
+	whatever zone the database keeps.'''
+	if stamp.tzinfo == None:
+		return stamp.replace(tzinfo = timezone.utc)
+	return stamp
+
 def sent_date (message):
 	"when the message says it was sent, or None when it has no usable Date"
 	header = message['Date']
@@ -212,9 +221,9 @@ def sent_date (message):
 		return None
 	stamp = getattr(header, 'datetime', None) # policy.default parses it for us
 	if stamp != None:
-		return stamp
+		return in_utc(stamp)
 	try:
-		return parsedate_to_datetime(str(header))
+		return in_utc(parsedate_to_datetime(str(header)))
 	except (TypeError, ValueError):
 		return None
 
