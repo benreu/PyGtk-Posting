@@ -47,7 +47,7 @@ class MailingListsGUI(Gtk.Builder):
 								"name, "
 								"active, "
 								"auto_add "
-							"FROM mailing_lists")
+							"FROM mailing_lists WHERE active ORDER BY name")
 		for row in cursor.fetchall():
 			model.append(row)
 		cursor.close()
@@ -72,11 +72,11 @@ class MailingListsGUI(Gtk.Builder):
 							"RETURNING id")
 		row_id = cursor.fetchone()[0]
 		cursor.close()
+		DB.commit() # before the list is filled, which ends in a rollback
 		self.populate_mailing_store ()
 		for row in model:
 			if row[0] == row_id:
 				self.get_object('treeview-selection1').select_path(row.path)
-		DB.commit()
 
 	def deactivate_clicked (self, button):
 		selection = self.get_object('treeview-selection1')
@@ -85,6 +85,26 @@ class MailingListsGUI(Gtk.Builder):
 			return
 		row_id = model[path][0]
 		cursor = DB.cursor()
+		cursor.execute("SELECT count(*) FROM mailing_list_register "
+							"WHERE (mailing_list_id, active) = (%s, True)",
+							(row_id,))
+		contacts = cursor.fetchone()[0]
+		DB.rollback()
+		# nothing here brings a list back, nor the contacts that were on it
+		dialog = Gtk.MessageDialog(transient_for = self.window, modal = True,
+							message_type = Gtk.MessageType.QUESTION,
+							text = "Deactivate %s?" % model[path][1],
+							secondary_text = "Its %s contacts are taken off "
+									"it, and it is not listed any more. "
+									"This cannot be undone." % contacts)
+		dialog.add_button("_Cancel", Gtk.ResponseType.CANCEL)
+		dialog.add_button("_Deactivate", Gtk.ResponseType.ACCEPT)
+		response = dialog.run()
+		dialog.destroy()
+		if response != Gtk.ResponseType.ACCEPT:
+			cursor.close()
+			return
+		# the contacts follow by a trigger of the database
 		cursor.execute("UPDATE mailing_lists SET "
 							"active = False WHERE id = %s",
 							(row_id,))

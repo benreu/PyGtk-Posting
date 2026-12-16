@@ -195,7 +195,7 @@ CREATE TABLE public.gl_account_flow (
 --CREATE TABLE public.gl_transactions
 CREATE TABLE public.gl_transactions (
     id bigserial primary key,
-    date_inserted date DEFAULT now() NOT NULL,
+    date_inserted date NOT NULL,
     contact_id bigint REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     loan_payment boolean DEFAULT false,
     entered_at timestamptz DEFAULT now()
@@ -203,14 +203,14 @@ CREATE TABLE public.gl_transactions (
 --CREATE TABLE public.gl_entries
 CREATE TABLE public.gl_entries (
     id bigserial primary key,
-    date_inserted date DEFAULT now() NOT NULL,
+    date_inserted date NOT NULL,
     amount numeric(12,2) NOT NULL,
     debit_account bigint REFERENCES public.gl_accounts(number) ON UPDATE CASCADE ON DELETE RESTRICT,
     credit_account bigint REFERENCES public.gl_accounts(number) ON UPDATE CASCADE ON DELETE RESTRICT,
     reconciled boolean DEFAULT false NOT NULL,
     transaction_description character varying,
     fees_rewards boolean DEFAULT false NOT NULL,
-    check_number smallint,
+    check_number integer,
     loan_payment boolean DEFAULT false NOT NULL,
     date_reconciled date,
     gl_transaction_id bigint NOT NULL REFERENCES public.gl_transactions(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -455,7 +455,7 @@ CREATE TABLE public.credit_memos (
 CREATE TABLE public.credit_memo_items (
     id bigserial primary key,
     credit_memo_id bigint NOT NULL REFERENCES public.credit_memos(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    qty numeric(12,1) NOT NULL,
+    qty numeric(12,2) NOT NULL,
     invoice_item_id bigint NOT NULL REFERENCES public.invoice_items(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     price numeric(12,2) NOT NULL,
     date_returned date NOT NULL,
@@ -538,7 +538,7 @@ CREATE TABLE public.document_items (
 CREATE TABLE public.files (
     id bigserial primary key,
     file_data bytea NOT NULL,
-    contact_id smallint NOT NULL REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    contact_id bigint NOT NULL REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     name character varying NOT NULL,
     date_inserted timestamptz NOT NULL
 );
@@ -1035,18 +1035,15 @@ $BODY$
     END;
 $BODY$ 
 
---CREATE FUNCTION public.after_gl_entries_inserted
-CREATE FUNCTION public.after_gl_entries_inserted() RETURNS trigger
+--CREATE FUNCTION public.gl_entry_dated_as_transaction
+CREATE FUNCTION public.gl_entry_dated_as_transaction() RETURNS trigger
     LANGUAGE plpgsql
     AS 
 $BODY$ 
-    DECLARE new_date date;
     BEGIN 
-        IF NEW.date_inserted IS NULL 
-            THEN SELECT date_inserted FROM gl_transactions WHERE gl_transactions.id = NEW.gl_transaction_id INTO new_date;
-            UPDATE gl_entries SET date_inserted = new_date WHERE id = NEW.id; 
-        END IF; 
-        RETURN NEW; 
+    SELECT date_inserted INTO NEW.date_inserted
+        FROM public.gl_transactions WHERE id = NEW.gl_transaction_id;
+    RETURN NEW; 
     END;
 $BODY$ 
 
@@ -1192,6 +1189,18 @@ BEGIN
 END
 $func$ LANGUAGE plpgsql;
 
+--CREATE FUNCTION public.mailing_list_deactivated
+CREATE FUNCTION public.mailing_list_deactivated() RETURNS trigger
+    LANGUAGE plpgsql
+    AS 
+$BODY$ 
+    BEGIN 
+    UPDATE public.mailing_list_register SET active = False
+        WHERE mailing_list_id = NEW.id AND active;
+    RETURN NEW; 
+    END;
+$BODY$;
+
 --CREATE FUNCTION payroll.employee_info_update_non_current_error_func
 CREATE FUNCTION payroll.employee_info_update_non_current_error_func ()
     RETURNS trigger AS
@@ -1271,7 +1280,9 @@ CREATE FUNCTION log.save_product_trigger ()
     RETURNS TRIGGER AS 
 $BODY$ 
     BEGIN
-    INSERT INTO log.products SELECT NEW.*;
+    INSERT INTO log.products SELECT * FROM jsonb_populate_record(
+            NULL::log.products,
+            to_jsonb(NEW) || jsonb_build_object('date_edited', now()));
     RETURN NEW;
     END;
 $BODY$
@@ -1299,11 +1310,6 @@ CREATE RULE default_tax_rate_not_deleteable AS
     ON DELETE TO public.tax_rates
    WHERE (old.standard = true) DO INSTEAD NOTHING;
 
-CREATE RULE on_list_delete_set_list_register_false AS
-    ON UPDATE TO public.mailing_lists
-    WHERE (new.active = false) DO INSTEAD UPDATE public.mailing_list_register SET active = false
-    WHERE (mailing_list_register.mailing_list_id = old.id);
-
 CREATE RULE product_changed_rule AS
     ON UPDATE TO public.products DO
  NOTIFY products, 'product_changed';
@@ -1324,7 +1330,7 @@ CREATE TRIGGER a_check_tax_rate_id BEFORE INSERT OR UPDATE OF tax_rate_id ON pub
 
 CREATE TRIGGER after_accounts_edited AFTER INSERT OR UPDATE OF number, parent_number ON public.gl_accounts FOR EACH STATEMENT EXECUTE PROCEDURE public.after_accounts_edited();
 
-CREATE TRIGGER after_gl_entries_inserted_trigger AFTER INSERT ON public.gl_entries FOR EACH ROW EXECUTE PROCEDURE public.after_gl_entries_inserted();
+CREATE TRIGGER gl_entry_dated_as_transaction BEFORE INSERT ON public.gl_entries FOR EACH ROW WHEN (NEW.date_inserted IS NULL) EXECUTE PROCEDURE public.gl_entry_dated_as_transaction();
 
 CREATE TRIGGER b_calculate_invoice_item AFTER INSERT OR UPDATE OF qty, product_id, price, tax_rate_id ON public.invoice_items FOR EACH ROW WHEN (((pg_trigger_depth() < 1) AND (new.tax_rate_id IS NOT NULL))) EXECUTE PROCEDURE public.calculate_invoice_item();
 
@@ -1351,6 +1357,8 @@ CREATE TRIGGER contact_normalize_address BEFORE INSERT OR UPDATE ON public.conta
 CREATE TRIGGER individual_normalize_address BEFORE INSERT OR UPDATE ON public.contact_individuals FOR EACH ROW EXECUTE PROCEDURE public.normalize_address_trigger();
 
 CREATE TRIGGER shipping_normalize_address BEFORE INSERT OR UPDATE ON public.contact_shipping_addresses FOR EACH ROW EXECUTE PROCEDURE public.normalize_address_trigger();
+
+CREATE TRIGGER mailing_list_deactivated AFTER UPDATE ON public.mailing_lists FOR EACH ROW WHEN (OLD.active AND NOT NEW.active) EXECUTE PROCEDURE public.mailing_list_deactivated();
 
 CREATE TRIGGER company_normalize_address BEFORE INSERT OR UPDATE ON public.company_info FOR EACH ROW EXECUTE PROCEDURE public.normalize_address_trigger();
 

@@ -37,7 +37,7 @@
     <property name="border_width">10</property>
     <property name="title" translatable="yes">GL entry lookup</property>
     <property name="window_position">center</property>
-    <property name="default_width">600</property>
+    <property name="default_width">950</property>
     <property name="default_height">600</property>
     <property name="icon_name">pygtk-posting</property>
     <child>

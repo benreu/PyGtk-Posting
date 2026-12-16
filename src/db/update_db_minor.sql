@@ -1183,7 +1183,7 @@ INSERT INTO settings.invoice_columns (column_id, column_name, visible)
    fail with "column date_edited is of type timestamp but expression is of type
    character varying" until this is replaced. Matching by name through jsonb
    instead makes the trigger immune to column order and to the next column
-   somebody adds. log.save_product_trigger still has the positional form. */
+   somebody adds. log.save_product_trigger got the same in 0.7.48. */
 CREATE OR REPLACE FUNCTION log.save_contact_trigger ()
 	RETURNS TRIGGER AS
 $BODY$
@@ -2030,6 +2030,193 @@ BEGIN
 			EXECUTE format('ALTER TABLE public.%I
 								ALTER COLUMN entered_at SET DEFAULT now()',
 								book);
+		END IF;
+	END LOOP;
+END
+$$;
+
+--0.7.48
+/* A line of the ledger that was posted without a date silently got today. The
+   trigger meant to give it the date of its transaction ran after the insert,
+   and only when the date was empty, which the default never left it. It runs
+   before now, and nothing in the ledger is dated by a default. */
+CREATE OR REPLACE FUNCTION public.gl_entry_dated_as_transaction()
+	RETURNS trigger
+	LANGUAGE plpgsql
+	AS
+$BODY$
+	BEGIN
+	SELECT date_inserted INTO NEW.date_inserted
+		FROM public.gl_transactions WHERE id = NEW.gl_transaction_id;
+	RETURN NEW;
+	END;
+$BODY$;
+DROP TRIGGER IF EXISTS gl_entry_dated_as_transaction ON public.gl_entries;
+CREATE TRIGGER gl_entry_dated_as_transaction BEFORE INSERT ON public.gl_entries
+	FOR EACH ROW WHEN (NEW.date_inserted IS NULL)
+	EXECUTE PROCEDURE public.gl_entry_dated_as_transaction();
+DROP TRIGGER IF EXISTS after_gl_entries_inserted_trigger ON public.gl_entries;
+DROP FUNCTION IF EXISTS public.after_gl_entries_inserted();
+ALTER TABLE public.gl_entries ALTER COLUMN date_inserted DROP DEFAULT;
+ALTER TABLE public.gl_transactions ALTER COLUMN date_inserted DROP DEFAULT;
+
+/* Nothing stopped a year like 20223, which Postgres takes for a date. The same
+   years as dateutils.py. NOT VALID holds what is written from now on to it, and
+   does not let an old row stop the upgrade. */
+DO $$
+DECLARE
+	day record;
+BEGIN
+	FOR day IN
+		SELECT s, t, c, t || '_' || c || '_year' AS name FROM (VALUES
+			('public', 'gl_transactions', 'date_inserted'),
+			('public', 'gl_entries', 'date_inserted'),
+			('public', 'gl_entries', 'date_reconciled'),
+			('public', 'payments_incoming', 'date_inserted'),
+			('public', 'invoices', 'date_created'),
+			('public', 'invoices', 'dated_for'),
+			('public', 'invoices', 'date_paid'),
+			('public', 'purchase_orders', 'date_created'),
+			('public', 'purchase_orders', 'date_paid'),
+			('public', 'incoming_invoices', 'date_created'),
+			('public', 'incoming_invoices', 'date_paid'),
+			('public', 'credit_memos', 'date_created'),
+			('public', 'credit_memos', 'dated_for'),
+			('public', 'credit_memo_items', 'date_returned'),
+			('public', 'documents', 'dated_for'),
+			('public', 'statements', 'date_inserted'),
+			('public', 'inventory_transactions', 'date_inserted'),
+			('public', 'fiscal_years', 'start_date'),
+			('public', 'fiscal_years', 'end_date'),
+			('public', 'loans', 'date_received'),
+			('public', 'loans', 'last_payment_date'),
+			('payroll', 'pay_stubs', 'date_inserted'),
+			('payroll', 'emp_payments', 'date_inserted')) AS days (s, t, c)
+	LOOP
+		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = day.name
+						AND conrelid = format('%I.%I', day.s, day.t)::regclass)
+			THEN
+			EXECUTE format('ALTER TABLE %I.%I ADD CONSTRAINT %I CHECK
+							(%I BETWEEN ''1900-01-01'' AND ''2100-12-31'')
+							NOT VALID', day.s, day.t, day.name, day.c);
+		END IF;
+	END LOOP;
+END
+$$;
+
+/* Deactivating a mailing list took everybody off it and left the list itself
+   active: a rule that does something INSTEAD swallows the update it is on. */
+DROP RULE IF EXISTS on_list_delete_set_list_register_false
+	ON public.mailing_lists;
+CREATE OR REPLACE FUNCTION public.mailing_list_deactivated() RETURNS trigger
+	LANGUAGE plpgsql
+	AS
+$BODY$
+	BEGIN
+	UPDATE public.mailing_list_register SET active = False
+		WHERE mailing_list_id = NEW.id AND active;
+	RETURN NEW;
+	END;
+$BODY$;
+DROP TRIGGER IF EXISTS mailing_list_deactivated ON public.mailing_lists;
+CREATE TRIGGER mailing_list_deactivated AFTER UPDATE ON public.mailing_lists
+	FOR EACH ROW WHEN (OLD.active AND NOT NEW.active)
+	EXECUTE PROCEDURE public.mailing_list_deactivated();
+
+/* Columns too small for what goes into them. A smallint ends at 32767: the next
+   check number after that was refused, and so was a file for a contact with a
+   higher number. A credit memo kept one decimal of the quantity where the
+   invoice it returns from keeps two, so 1.25 came back as 1.3. */
+DO $$
+BEGIN
+	IF (SELECT data_type FROM information_schema.columns WHERE
+			(table_schema, table_name, column_name) =
+			('public', 'gl_entries', 'check_number')) = 'smallint' THEN
+		ALTER TABLE public.gl_entries ALTER COLUMN check_number TYPE integer;
+	END IF;
+	IF (SELECT data_type FROM information_schema.columns WHERE
+			(table_schema, table_name, column_name) =
+			('public', 'files', 'contact_id')) = 'smallint' THEN
+		ALTER TABLE public.files ALTER COLUMN contact_id TYPE bigint;
+	END IF;
+	IF (SELECT numeric_scale FROM information_schema.columns WHERE
+			(table_schema, table_name, column_name) =
+			('public', 'credit_memo_items', 'qty')) < 2 THEN
+		ALTER TABLE public.credit_memo_items
+			ALTER COLUMN qty TYPE numeric(12,2);
+	END IF;
+END
+$$;
+
+/* loans.liability_account can have two foreign keys to the same account. One
+   follows when an account gets another number, the other refuses it, so it was
+   always refused. The names differ from one database to the next. */
+DO $$
+DECLARE
+	refusing record;
+BEGIN
+	FOR refusing IN
+		SELECT c.conname FROM pg_constraint AS c
+			JOIN pg_attribute AS a ON a.attrelid = c.conrelid
+				AND c.conkey = ARRAY[a.attnum]
+			WHERE c.conrelid = 'public.loans'::regclass AND c.contype = 'f'
+				AND a.attname = 'liability_account' AND c.confupdtype <> 'c'
+				AND EXISTS (SELECT 1 FROM pg_constraint AS other
+							WHERE (other.conrelid, other.conkey, other.contype,
+									other.confupdtype) =
+								(c.conrelid, c.conkey, 'f', 'c'))
+	LOOP
+		EXECUTE format('ALTER TABLE public.loans DROP CONSTRAINT %I',
+						refusing.conname);
+	END LOOP;
+END
+$$;
+
+/* The log of products copied by position, so the next column added to products
+   would have landed on date_edited and stopped every product from being saved.
+   By name, as log.save_contact_trigger has done since 0.7.30. */
+CREATE OR REPLACE FUNCTION log.save_product_trigger () RETURNS trigger
+	LANGUAGE plpgsql
+	AS
+$BODY$
+	BEGIN
+	INSERT INTO log.products SELECT * FROM jsonb_populate_record(
+			NULL::log.products,
+			to_jsonb(NEW) || jsonb_build_object('date_edited', now()));
+	RETURN NEW;
+	END;
+$BODY$;
+
+/* Rows that were put in with their id, by hand or by an import, leave the
+   sequence of a table behind, and then the next ones are refused as duplicates
+   until it has caught up. A sequence that is ahead is left as it is. They are
+   found by the default of the column, because not every one is OWNED BY it. */
+DO $$
+DECLARE
+	seq record;
+	highest bigint;
+	upcoming bigint;
+BEGIN
+	FOR seq IN
+		SELECT s.oid::regclass AS name, c.oid::regclass AS of_table,
+				a.attname AS of_column
+			FROM pg_attrdef AS f
+			JOIN pg_depend AS d ON d.objid = f.oid
+				AND d.classid = 'pg_attrdef'::regclass
+				AND d.refclassid = 'pg_class'::regclass
+			JOIN pg_class AS s ON s.oid = d.refobjid AND s.relkind = 'S'
+			JOIN pg_class AS c ON c.oid = f.adrelid
+			JOIN pg_attribute AS a ON a.attrelid = f.adrelid
+				AND a.attnum = f.adnum
+			WHERE c.relnamespace::regnamespace::text IN
+				('public', 'inventory', 'payroll', 'settings', 'log', 'sql')
+	LOOP
+		EXECUTE format('SELECT max(%I) FROM %s', seq.of_column, seq.of_table)
+			INTO highest;
+		EXECUTE format('SELECT CASE WHEN is_called THEN last_value + 1
+							ELSE last_value END FROM %s', seq.name) INTO upcoming;
+		IF highest >= upcoming THEN
+			PERFORM setval(seq.name, highest);
 		END IF;
 	END LOOP;
 END

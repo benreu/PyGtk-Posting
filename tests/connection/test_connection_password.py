@@ -549,7 +549,7 @@ class BackupDateTest (unittest.TestCase):
 							('other_company', 'h', '5432', 'u', SECRET))
 		ran = [c[0][0] for c in self.db.cursor().execute.call_args_list]
 		self.assertIn('lock_timeout', ran[0])
-		self.assertIn('last_backup = CURRENT_DATE', ran[1])
+		self.assertIn('last_backup = now()', ran[1])
 		self.assertTrue(self.db.commit.called)
 		self.assertTrue(self.db.close.called)
 		self.assertTrue(self.window.destroy.called)

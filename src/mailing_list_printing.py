@@ -50,7 +50,7 @@ class MailingListPrintingGUI(Gtk.Builder):
 		cursor.execute("SELECT "
 								"id::text, "
 								"name "
-							"FROM mailing_lists ORDER BY name")
+							"FROM mailing_lists WHERE active ORDER BY name")
 		for row in cursor.fetchall():
 			model.append(row)
 		cursor.close()

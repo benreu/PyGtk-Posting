@@ -1,8 +1,9 @@
 # test_posting_dates.py
 #
-# gl_entries.date_inserted is NOT NULL DEFAULT now(), so a posting that forgets
-# to pass it files its line under today while the transaction carries the date
-# chosen in the window. Every line of these has to be on the chosen date.
+# gl_entries.date_inserted was NOT NULL DEFAULT now() until 0.7.48, so a posting
+# that forgot to pass it filed its line under today while the transaction
+# carried the date chosen in the window. Every line of these has to be on the
+# chosen date.
 
 import os, sys
 import unittest

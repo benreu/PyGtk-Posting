@@ -189,7 +189,7 @@ class ContactsImportGUI:
 			contact_id = c.fetchone()[0]
 			c.execute("WITH cte AS "
 							"(SELECT %s AS contact_id, id FROM mailing_lists "
-							"WHERE auto_add = True) "
+							"WHERE auto_add AND active) "
 						"INSERT INTO mailing_list_register "
 						"(contact_id, mailing_list_id) "
 						"SELECT contact_id, id FROM cte "

@@ -61,19 +61,6 @@
                   </object>
                 </child>
                 <child>
-                  <object class="GtkTreeViewColumn" id="treeviewcolumn2">
-                    <property name="resizable">True</property>
-                    <property name="title" translatable="yes">Active</property>
-                    <property name="reorderable">True</property>
-                    <child>
-                      <object class="GtkCellRendererToggle" id="cellrenderertoggle1"/>
-                      <attributes>
-                        <attribute name="active">2</attribute>
-                      </attributes>
-                    </child>
-                  </object>
-                </child>
-                <child>
                   <object class="GtkTreeViewColumn">
                     <property name="resizable">True</property>
                     <property name="title" translatable="yes">Auto add</property>

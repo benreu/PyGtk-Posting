@@ -83,11 +83,12 @@ class TimeZoneCase (DBTestCase):
 
 class WarningTest (TimeZoneCase):
 
-	def test_one_zone_by_two_names_is_no_difference (self):
-		self.database('US/Eastern')
+	def test_two_names_for_the_same_time_are_no_difference (self):
+		# not US/Eastern: a server without the old names does not know it
+		self.database('America/Detroit')
 		self.assertTrue(time_zone.Clocks().agree())
 		self.computer('Etc/UTC')
-		self.database('Zulu')
+		self.database('Etc/GMT')
 		self.assertFalse(time_zone.check(None))
 		self.assertEqual(self.asked, [])
 

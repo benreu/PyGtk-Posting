@@ -164,7 +164,8 @@ class CreditMemoWindowTest(DBTestCase):
 		gui.qty_edited(None, '0', '1+2')
 		self.messaged.assert_not_called()
 		self.assertEqual(self.memo_line(), (Decimal(3), Decimal('15.00')))
-		self.assertEqual(gui.credit_items_store[0][1], '3.0')
+		# text, with one decimal until 0.7.48 and two since
+		self.assertEqual(Decimal(gui.credit_items_store[0][1]), 3)
 
 	def test_a_negative_qty_is_refused(self):
 		gui = self.window()
