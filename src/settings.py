@@ -124,6 +124,14 @@ class GUI():
 			cursor.execute("ALTER TABLE public.purchase_order_items "
 								"ALTER COLUMN price "
 								"TYPE numeric(12,"+ str(price_prec) +");")
+			# a product's cost comes from those prices, and a project's parts
+			# take theirs from the product, so all of them keep as much. Never
+			# less than cents, see pricing.cost_digits
+			for table in ('public.products', 'log.products',
+							'public.manufacturing_items'):
+				cursor.execute("ALTER TABLE %s ALTER COLUMN cost "
+								"TYPE numeric(16, %d)" %
+								(table, max(price_prec, 2)))
 			cursor.close()
 			DB.commit()
 			self.load_precision ()

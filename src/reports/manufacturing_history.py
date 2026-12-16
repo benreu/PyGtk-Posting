@@ -205,7 +205,7 @@ class ManufacturingHistoryGUI(Gtk.Builder):
 				"p.name, "
 				"ROUND((EXTRACT(EPOCH FROM(tm.time/mp.qty))/60)::numeric, 2)::text AS minutes, "
 				"(EXTRACT(EPOCH FROM(tm.time/mp.qty))/60)::int AS minutes_sort, "
-				"(pmp.price - p.cost)::text AS profit, "
+				"ROUND(pmp.price - p.cost, 2)::text AS profit, "
 				"(pmp.price - p.cost)::float AS profit_sort "
 			"FROM products AS p "
 			"JOIN "

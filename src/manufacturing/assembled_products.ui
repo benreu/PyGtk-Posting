@@ -47,13 +47,13 @@
       <!-- column-name remark -->
       <column type="gchararray"/>
       <!-- column-name cost -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name ext_cost -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name retail -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name ext_retail -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
     </columns>
   </object>
   <object class="GtkAdjustment" id="duplicate_qty_adjustment">

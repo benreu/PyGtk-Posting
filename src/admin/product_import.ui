@@ -13,7 +13,7 @@
       <!-- column-name barcode -->
       <column type="gchararray"/>
       <!-- column-name cost -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name weight -->
       <column type="gfloat"/>
       <!-- column-name tare -->

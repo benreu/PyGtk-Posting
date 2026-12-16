@@ -72,7 +72,8 @@
   <title>Updating product costs</title>
   <p>When a line's cost is higher than the product's current cost, or lower
   by more than the cost decrease alert in <link xref="settings"/>, the
-  <gui>Cost update</gui> window asks whether to update the product's cost.
+  <gui>Cost update</gui> window asks whether to update the product's cost,
+  which keeps every decimal of the price.
   It also shows each price term's <gui>Markup %</gui> and <gui>Selling
   price</gui>; change either one and the other follows. Click
   <gui>Update</gui> to save them, or <gui>Cancel</gui> to leave the product as

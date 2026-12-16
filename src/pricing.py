@@ -15,8 +15,33 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
+from decimal import Decimal, ROUND_CEILING
 from gi.repository import Gtk
 from db_connection import DB
+from money import CENT
+
+def cost_digits ():
+	'''How many decimals a product's cost keeps: the ones Settings gives
+	purchase order prices, where most costs come from, and never fewer than
+	cents. The cost columns are made as fine as this by Settings and by the
+	0.7.49 update.'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT GREATEST(price_prec, 2) FROM settings.purchase_order")
+	row = cursor.fetchone()
+	cursor.close()
+	return row[0] if row != None else 2
+
+def cost_text (cost):
+	'''A cost with every decimal it has, and at least its cents: 1,234.50 and
+	0.02456, rather than 1,234.50000 or 0.02'''
+	whole, dot, part = '{:,.6f}'.format(cost).partition('.')
+	return whole + '.' + part.rstrip('0').ljust(2, '0')
+
+def lowest_price (cost):
+	'''What a price may not go below. Prices are in whole cents and a cost can
+	be finer, so it is the next cent up: 0.02 for something that cost 0.02456
+	would be sold at a loss.'''
+	return float(Decimal(str(round(cost, 6))).quantize(CENT, ROUND_CEILING))
 
 def get_customer_product_price (customer_id, product_id):
 	cursor = DB.cursor()	
@@ -65,7 +90,8 @@ class MarkupPriceGrid:
 	(customer_markup_percent), kept in step with each other and with a cost
 	spinbutton. Changing the cost keeps each level's markup % and moves its
 	price; changing a markup % moves its price; changing a price moves its
-	markup %. A price cannot go below the cost.
+	markup %. A price cannot go below the cost. The spinbutton is given as many
+	decimals as a cost keeps.
 	The rows are attached to a Gtk.Grid under its header row (row 0), and start
 	at each level's own markup % on the cost the spinbutton holds, which is
 	what a new product shows until load() reads a saved one. Used by the
@@ -73,6 +99,7 @@ class MarkupPriceGrid:
 	products.'''
 	def __init__ (self, grid, cost_spin):
 		self.cost_spin = cost_spin
+		cost_spin.set_digits(cost_digits())
 		#set while one handler writes a spinbutton, so the others do not
 		#answer it and round the value the user typed back and forth
 		self.updating = False
@@ -89,7 +116,7 @@ class MarkupPriceGrid:
 			markup_spin.set_value(percent)
 			sell_spin = Gtk.SpinButton.new_with_range(0.00, 100000.00, 1.00)
 			sell_spin.set_digits(2)
-			sell_spin.get_adjustment().set_lower(cost)
+			sell_spin.get_adjustment().set_lower(lowest_price(cost))
 			sell_spin.set_value(cost + cost * percent / 100)
 			markup_spin.connect('value-changed', self.markup_changed, sell_spin)
 			sell_spin.connect('value-changed', self.sell_changed, markup_spin)
@@ -108,7 +135,7 @@ class MarkupPriceGrid:
 		cost = cost_spin.get_value()
 		self.updating = True
 		for markup_id, default, markup_spin, sell_spin in self.rows:
-			sell_spin.get_adjustment().set_lower(cost)
+			sell_spin.get_adjustment().set_lower(lowest_price(cost))
 			markup = markup_spin.get_value()
 			sell_spin.set_value(cost + cost * markup / 100)
 		self.updating = False
@@ -141,7 +168,7 @@ class MarkupPriceGrid:
 		cursor = DB.cursor()
 		self.updating = True
 		for markup_id, default, markup_spin, sell_spin in self.rows:
-			sell_spin.get_adjustment().set_lower(cost)
+			sell_spin.get_adjustment().set_lower(lowest_price(cost))
 			cursor.execute("SELECT price FROM products_markup_prices "
 							"WHERE (product_id, markup_id) = (%s, %s)",
 							(product_id, markup_id))

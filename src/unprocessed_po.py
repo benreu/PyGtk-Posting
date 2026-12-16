@@ -37,7 +37,7 @@ from money import typed_amount
 import gui_utils
 import user_manual
 import calculator
-from pricing import MarkupPriceGrid
+from pricing import MarkupPriceGrid, cost_digits, cost_text
 
 UI_FILE = ui_directory + "/unprocessed_po.ui"
 
@@ -79,6 +79,7 @@ class GUI(Gtk.Builder):
 			price_prec = row[1]
 			self.qty_places = Decimal(10) ** -qty_prec
 			self.price_places = Decimal(10) ** -price_prec
+		self.cost_places = Decimal(10) ** -cost_digits()
 
 		cursor.execute("SELECT cost_decrease_alert, "
 							"request_po_attachment FROM settings")
@@ -428,7 +429,8 @@ class GUI(Gtk.Builder):
 			if row[10] == True: #expense product
 				continue
 			calculated_cost = Decimal(row[5]) + expense_adder
-			row[9] = float(calculated_cost)
+			row[9] = float(calculated_cost.quantize(self.cost_places,
+												rounding = ROUND_HALF_UP))
 			row[13] = '' #the expense adder replaces any surcharge
 			self.check_current_cost (index)
 		DB.rollback()
@@ -657,7 +659,7 @@ class GUI(Gtk.Builder):
 		else:
 			surcharge = Decimal(text)
 		cost = price + surcharge
-		return cost.quantize(self.price_places, rounding = ROUND_HALF_UP)
+		return cost.quantize(self.cost_places, rounding = ROUND_HALF_UP)
 
 	def surcharge_edited (self, renderer, path, text):
 		'''the surcharge is not saved, it only feeds the product cost update'''
@@ -710,8 +712,7 @@ class GUI(Gtk.Builder):
 		cursor.close()
 		self.get_object('spinbutton1').set_value(current_cost)
 		# set the current cost first and the new cost later
-		cost_formatted = '${:,.2f}'.format(current_cost)
-		self.get_object('label13').set_label(cost_formatted)
+		self.get_object('label13').set_label('$' + cost_text(current_cost))
 		#check if cost went up by any amount, or down by set percentage
 		if new_cost > current_cost or \
 			new_cost < (current_cost - (current_cost * self.cost_decrease)) :

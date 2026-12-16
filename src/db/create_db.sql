@@ -275,7 +275,7 @@ CREATE TABLE public.products (
     barcode character varying NOT NULL DEFAULT currval( 'products_id_seq'::regclass),
     unit int NOT NULL REFERENCES public.units (id) MATCH SIMPLE ON UPDATE RESTRICT ON DELETE RESTRICT,
     product_groups_id integer,
-    cost numeric(12,2) DEFAULT 0.00 NOT NULL,
+    cost numeric(16,2) DEFAULT 0.00 NOT NULL,
     tax_rate_id smallint NOT NULL REFERENCES public.tax_rates(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     deleted boolean DEFAULT false NOT NULL,
     sellable boolean DEFAULT true NOT NULL,
@@ -1222,7 +1222,7 @@ CREATE FUNCTION public.customer_product_price (
     LANGUAGE plpgsql
     AS 
 $BODY$ 
-    DECLARE _cost numeric(12, 2); _markup_percent numeric(12, 2); 
+    DECLARE _cost numeric; _markup_percent numeric(12, 2); 
     BEGIN 
     SELECT pmp.price INTO _price FROM products_markup_prices AS pmp 
         JOIN contacts AS c ON c.markup_percent_id = pmp.markup_id

@@ -453,7 +453,7 @@
                       <object class="GtkLabel" id="label19">
                         <property name="visible">True</property>
                         <property name="can_focus">False</property>
-                        <property name="label" translatable="yes">Price</property>
+                        <property name="label" translatable="yes">Price and product cost</property>
                       </object>
                       <packing>
                         <property name="left_attach">2</property>
@@ -3245,7 +3245,7 @@ Are you sure you want to continue?</property>
       </object>
     </child>
     <action-widgets>
-      <action-widget response="-3">button10</action-widget>
+      <action-widget response="-6">button10</action-widget>
       <action-widget response="-3">button9</action-widget>
     </action-widgets>
   </object>

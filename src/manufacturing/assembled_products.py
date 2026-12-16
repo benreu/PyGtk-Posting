@@ -23,7 +23,7 @@ import open_file
 import gui_utils
 import user_manual
 import calculator
-from pricing import MarkupPriceGrid
+from pricing import MarkupPriceGrid, cost_text
 
 UI_FILE = ui_directory + "/manufacturing/assembled_products.ui"
 
@@ -65,8 +65,9 @@ class AssembledProductsGUI:
 		version_completion.set_match_func(self.version_match_func)
 		assembled_completion = self.builder.get_object('assembled_product_completion')
 		assembled_completion.set_match_func(self.assembled_product_match_func)
-		for column_id, store_column in (('treeviewcolumn5', 5),
-										('treeviewcolumn6', 6),
+		column = self.builder.get_object('treeviewcolumn5')
+		column.set_cell_data_func(column.get_cells()[0], self.cost_cell_func)
+		for column_id, store_column in (('treeviewcolumn6', 6),
 										('retail_column', 7),
 										('ext_retail_column', 8)):
 			column = self.builder.get_object(column_id)
@@ -86,6 +87,9 @@ class AssembledProductsGUI:
 		user_manual.bind_f1(self.builder.get_object('cost_update_dialog'),
 							"assembled_products")
 		self.window.show_all()
+
+	def cost_cell_func (self, column, renderer, model, tree_iter, data):
+		renderer.set_property('text', cost_text(model[tree_iter][5]))
 
 	def money_cell_func (self, column, renderer, model, tree_iter, store_column):
 		renderer.set_property('text',
@@ -409,8 +413,8 @@ class AssembledProductsGUI:
 	def calculate_row_total(self, tree_iter):
 		cost = float(self.assembly_store[tree_iter][5])
 		qty = float(self.assembly_store[tree_iter][1])
-		ext_price = cost * qty
-		self.assembly_store[tree_iter][6] = round(ext_price, 2)
+		# not rounded: the total has to be the one the product's cost starts at
+		self.assembly_store[tree_iter][6] = cost * qty
 		retail = float(self.assembly_store[tree_iter][7])
 		self.assembly_store[tree_iter][8] = round(retail * qty, 2)
 
@@ -485,7 +489,7 @@ class AssembledProductsGUI:
 					(self.manufactured_product_id,))
 		for cost, retail in c.fetchall():
 			self.builder.get_object('product_cost_label').set_label(
-											'${:,.2f}'.format(cost))
+											'$' + cost_text(cost))
 			if retail is None: # no standard markup level to price it at
 				retail = 'N/A'
 			else:
@@ -524,10 +528,11 @@ class AssembledProductsGUI:
 		DB.rollback() # a session lock, it outlives the transaction
 		try:
 			self.builder.get_object('update_product_label').set_label(
-							"Current cost of {} is ${:,.2f}".format(name, cost))
+							"Current cost of {} is ${}".format(
+												name, cost_text(cost)))
 			self.builder.get_object('update_parts_total_label').set_label(
-							"Parts total for {} is ${:,.2f}".format(
-												version_name, parts_total))
+							"Parts total for {} is ${}".format(
+												version_name, cost_text(parts_total)))
 			#the saved prices are read against the cost they were set on, and
 			#moving to the new cost then carries each level's markup % along
 			self.update_cost_spin.set_value(float(cost))

@@ -69,7 +69,8 @@
   <p>Choose the <gui>Expense account</gui> and <gui>Revenue account</gui>
   that buying and selling it post to, and the <gui>Inventory account</gui> if
   inventory is tracked. Type part of an account's name to find it. Enter the
-  product's <gui>Cost</gui> here too.</p>
+  product's <gui>Cost</gui> here too. It keeps as many decimals as purchase
+  order prices do; see <link xref="settings"/>.</p>
   </section>
 
   <section id="pricing">

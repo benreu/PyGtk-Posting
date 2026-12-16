@@ -34,7 +34,8 @@
     accrual asks first and cannot be switched back. Ask your accountant before
     changing it.</p></item>
     <item><title><gui>PO number precision</gui></title>
-    <p>How many decimal places purchase order quantities and prices keep.
+    <p>How many decimal places purchase order quantities and prices keep. A
+    product's cost keeps as many as the price, and always its cents.
     Precision can be raised but never lowered, so <gui>Save
     precision</gui> asks first.</p></item>
     <item><title><gui>Cost decrease alert</gui></title>

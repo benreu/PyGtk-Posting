@@ -45,7 +45,7 @@
       <!-- column-name received -->
       <column type="gint"/>
       <!-- column-name cost -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name sell_price -->
       <column type="gfloat"/>
       <!-- column-name serial_numbers -->

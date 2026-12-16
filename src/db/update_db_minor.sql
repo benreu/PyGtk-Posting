@@ -2221,3 +2221,87 @@ BEGIN
 	END LOOP;
 END
 $$;
+
+--0.7.49
+/* The cost of a product kept whole cents, while the price it comes from keeps
+   as many decimals as Settings gives purchase orders. A resistor bought at
+   0.02456 was carried at 0.02, and being below the price on the bill, it was
+   offered for an update every time. The cost is as fine as that price now, and
+   never less than cents. Settings keeps them in step when the setting goes up.
+   A project copies the cost of its parts, and log.products that of the product.
+   16 digits, as inventory.count_rows has, so no cost that fitted before can be
+   too large now. */
+DO $$
+DECLARE
+	decimals integer;
+	col record;
+BEGIN
+	SELECT GREATEST(max(price_prec), 2) INTO decimals
+		FROM settings.purchase_order;
+	FOR col IN
+		SELECT table_schema, table_name,
+				GREATEST(numeric_scale, decimals) AS scale
+			FROM information_schema.columns
+			WHERE column_name = 'cost'
+				AND (table_schema, table_name) IN
+					(('public', 'products'), ('log', 'products'),
+					('public', 'manufacturing_items'))
+				AND (numeric_precision, numeric_scale) <>
+					(16, GREATEST(numeric_scale, decimals))
+	LOOP
+		EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN cost
+							TYPE numeric(16, %s)',
+						col.table_schema, col.table_name, col.scale);
+	END LOOP;
+END
+$$;
+
+/* Both worked out a price from the cost in whole cents. */
+CREATE OR REPLACE FUNCTION public.product_retail_price (
+		IN _product_id bigint,
+		OUT _price numeric)
+	RETURNS numeric(12, 2)
+	LANGUAGE plpgsql
+	AS
+$BODY$
+	DECLARE _cost numeric; _markup_percent numeric(12, 2);
+	BEGIN
+	SELECT price INTO _price FROM products_markup_prices AS pmp
+		JOIN customer_markup_percent AS cmp
+			ON cmp.id = pmp.markup_id
+			AND cmp.standard = True
+		WHERE pmp.product_id = _product_id;
+	IF NOT FOUND THEN
+		SELECT cost INTO _cost FROM products WHERE id = _product_id;
+		SELECT markup_percent INTO _markup_percent
+			FROM customer_markup_percent AS cmp WHERE standard = True;
+		SELECT _cost + (_cost * _markup_percent) / 100 INTO _price;
+	END IF;
+	RETURN;
+	END;
+$BODY$;
+
+CREATE OR REPLACE FUNCTION public.customer_product_price (
+		_customer_id bigint,
+		_product_id bigint,
+		OUT _price numeric)
+	RETURNS numeric(12, 2)
+	LANGUAGE plpgsql
+	AS
+$BODY$
+	DECLARE _cost numeric; _markup_percent numeric(12, 2);
+	BEGIN
+	SELECT pmp.price INTO _price FROM products_markup_prices AS pmp
+		JOIN contacts AS c ON c.markup_percent_id = pmp.markup_id
+		WHERE (c.id, pmp.product_id) = (_customer_id, _product_id);
+	IF NOT FOUND THEN
+		SELECT cost INTO _cost FROM products WHERE id = _product_id;
+		SELECT markup_percent INTO _markup_percent
+			FROM customer_markup_percent AS cmp
+			JOIN contacts AS c ON c.markup_percent_id = cmp.id
+			WHERE c.id = _customer_id;
+		SELECT _cost + (_cost * _markup_percent) / 100 INTO _price;
+	END IF;
+	RETURN;
+	END;
+$BODY$;

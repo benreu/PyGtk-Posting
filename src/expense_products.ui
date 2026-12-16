@@ -22,7 +22,7 @@
       <!-- column-name product_name -->
       <column type="gchararray"/>
       <!-- column-name price -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name expense_account -->
       <column type="glong"/>
       <!-- column-name expense_account_name -->
