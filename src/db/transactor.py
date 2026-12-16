@@ -251,6 +251,54 @@ class CustomerInvoicePayment:
 					(discount, self.transaction_id, self.date))
 		c.close()
 
+def change_payment_amount (payment_id, amount):
+	'''correct what a customer's payment was entered as, and the ledger with it.
+	Returns what stops it, or None once it is changed. The caller commits.
+
+	The line of an invoice payment has the receivable on its other side, so the
+	two change together. Miscellaneous revenue has only the money received on
+	it, and its revenue on lines of their own: one of them has to change by as
+	much, and with several there is no telling which'''
+	c = DB.cursor()
+	# asked of the database, not the window: it may have been deposited since.
+	# The lock keeps it from being deposited until this is done
+	c.execute("SELECT p.deposit OR p.gl_entries_deposit_id IS NOT NULL, "
+					"ge.id, ge.gl_transaction_id, "
+					"ge.debit_account IS NULL OR ge.credit_account IS NULL "
+				"FROM payments_incoming AS p "
+				"JOIN gl_entries AS ge ON ge.id = p.gl_entries_id "
+				"WHERE p.id = %s FOR UPDATE OF p", (payment_id,))
+	deposited, entry_id, transaction_id, one_sided = c.fetchone()
+	if deposited:
+		return "Payment is already deposited!"
+	entry_ids = [entry_id]
+	if one_sided:
+		c.execute("SELECT id, debit_account IS NULL FROM gl_entries "
+					"WHERE gl_transaction_id = %s AND id <> %s",
+					(transaction_id, entry_id))
+		others = c.fetchall()
+		if len(others) != 1 or not others[0][1]:
+			return ("This revenue is split over several rows, and Posting "
+					"cannot tell which of them is wrong. Enter the difference "
+					"in Miscellaneous revenue instead.")
+		entry_ids.append(others[0][0])
+	c.execute("SELECT bool_or(reconciled), "
+					"bool_and(EXISTS (SELECT 1 FROM fiscal_years AS fy "
+						"WHERE fy.active AND ge.date_inserted "
+							"BETWEEN fy.start_date AND fy.end_date)) "
+				"FROM gl_entries AS ge WHERE id = ANY(%s)", (entry_ids,))
+	reconciled, year_open = c.fetchone()
+	if reconciled:
+		return "Payment is already reconciled on a bank statement!"
+	if not year_open:
+		return "Fiscal year is already closed!"
+	c.execute("UPDATE gl_entries SET amount = %s WHERE id = ANY(%s)",
+				(amount, entry_ids))
+	c.execute("UPDATE payments_incoming SET amount = %s WHERE id = %s",
+				(amount, payment_id))
+	c.close()
+	return None
+
 class ServiceProviderPayment :
 	def __init__ (self, date, total):
 

@@ -32,8 +32,17 @@
   xref="fiscal_years">fiscal year</link> cannot be changed, and a payment
   can only be given a date in an active one. Once a payment is deposited or
   paid out, only its date can be changed.</p>
-  <note><p>Changing the <gui>Amount</gui> does not work yet. It stops with an
-  error, and the amount stays as it was.</p></note>
+  <p>A new <gui>Amount</gui> changes the ledger as well, and the customer's
+  balance. Invoices the payment has paid stay paid. The amount cannot be
+  changed here when:</p>
+  <list>
+    <item><p>the payment went straight to the bank and is already reconciled
+    in <link xref="bank_statement"/>, which agrees with the bank;</p></item>
+    <item><p>it is <link xref="miscellaneous_revenue"/> split over several
+    rows, because Posting cannot tell which row is wrong.</p></item>
+  </list>
+  <p>Enter the difference as another payment instead, below zero if the first
+  one was too much.</p>
   </section>
 
 </page>

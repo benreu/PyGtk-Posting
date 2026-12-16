@@ -18,9 +18,11 @@
 
 from gi.repository import Gtk
 from decimal import Decimal
+from db.transactor import change_payment_amount
 from db_connection import DB, broadcaster
 from constants import ui_directory
 from dateutils import typed_posting_date
+from money import typed_amount
 import gui_utils
 import user_manual
 import admin_utils
@@ -287,34 +289,25 @@ class PaymentsReceivedGUI:
 		cursor.close()
 		DB.commit()
 	
-	def amount_edited (self, cellrenderertext, path, amount):
-		if amount == self.payment_store[path][5]:
-			return
-		if self.payment_store[path][9] == True:
-			self.show_error_dialog("Payment is already deposited!")
+	def amount_edited (self, cellrenderertext, path, text):
+		if text == self.payment_store[path][5]:
 			return
 		if self.payment_store[path][10] == False:
 			self.show_error_dialog("Fiscal year is already closed!")
 			return
-		row_id = self.payment_store[path][0]
-		cursor = DB.cursor()
-		cursor.execute("UPDATE gl_entries "
-							"SET amount = %s WHERE id = "
-								"(UPDATE payments_incoming "
-								"SET amount = %s "
-								"WHERE id = %s "
-								"RETURNING gl_entries_id);"
-							"SELECT amount, "
-							"amount::text "
-							"FROM payments_incoming WHERE id = %s",
-							(amount, amount, row_id, row_id,))
-		for row in cursor.fetchall():
-			amount = row[0]
-			amount_formatted = row[1]
-			self.payment_store[path][5] = amount_formatted
-			self.payment_store[path][4] = amount
-		cursor.close()
+		amount = gui_utils.typed(self.window, typed_amount, text)
+		if amount == None:
+			return
+		reason = change_payment_amount(self.payment_store[path][0], amount)
+		if reason != None:
+			DB.rollback()
+			self.show_error_dialog(reason)
+			return
 		DB.commit()
+		self.payment_store.set(self.payment_store.get_iter(path),
+								4, amount, 5, str(amount))
+		total = sum(Decimal(row[5]) for row in self.payment_store)
+		self.builder.get_object('label2').set_label('${:,.2f}'.format(total))
 	
 	def payment_type_changed (self, cellrenderercombo, path, treeiter):
 		model = self.builder.get_object('payment_types_store')
