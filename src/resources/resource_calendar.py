@@ -24,13 +24,16 @@ from constants import ui_directory
 import user_manual
 import calculator
 from sqlite_utils import get_apsw_connection
+import logging
+
+log = logging.getLogger(__name__)
 try:
 	import holidays
 	us_holidays = holidays.US()
 except ImportError as e:
 	us_holidays = None
-	print (e, ", please install from "
-			"https://github.com/dr-prodigy/python-holidays")
+	log.warning("holidays are not marked: %s, please install from "
+				"https://github.com/dr-prodigy/python-holidays", e)
 
 UI_FILE = ui_directory + "/resources/resource_calendar.ui"
 

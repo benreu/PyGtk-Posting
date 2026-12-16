@@ -44,7 +44,7 @@ No need to install PyGtk Posting, just extract the folder somewhere and run the 
 
 Problems 
 
-Send me the log.txt that is created when you try to run the run.sh. Better yet, figure out what went wrong and tell me where I need to improve :)
+Send me the newest file in ~/.config/posting/logs, which is the log of the last time it was run. Better yet, figure out what went wrong and tell me where I need to improve :)
 
 Helping
 

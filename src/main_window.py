@@ -22,6 +22,9 @@ from db_connection import DB, db_name, broadcaster
 from constants import ui_directory, dev_mode, modules_dir
 import admin_utils
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/main_window.ui"
 
@@ -29,7 +32,6 @@ invoice_window = None
 ccm = None
 
 class MainGUI :
-	log_file = None
 	time_clock_object = None
 	keybinding = None
 	prod_loc_class = None
@@ -53,8 +55,6 @@ class MainGUI :
 		self.populate_menu_features ()
 		self.populate_modules ()
 		self.check_db_version() 
-		import traceback_handler
-		traceback_handler.Log()
 
 	def present (self, keybinding):
 		self.window.present()
@@ -121,8 +121,8 @@ class MainGUI :
 		try:
 			import fax_queue
 		except ImportError as e: # python3-cups
-			print ("fax jobs printed from other programs will not be "
-					"collected: %s" % e)
+			log.warning("fax jobs printed from other programs will not be "
+						"collected: %s", e)
 			return
 		self.fax_watcher = fax_queue.Watcher()
 		self.fax_watcher.start()
@@ -260,9 +260,9 @@ class MainGUI :
 		try:
 			import imap_sync
 			imap_sync.start_mail_watcher()
-		except Exception as e:
+		except Exception:
 			# a mail server is not a reason for the program not to open
-			print("start_mail_watcher: %s" % e)
+			log.exception("mail is not read")
 
 	def correspondence_activated (self, menuitem):
 		import correspondence_window
@@ -557,8 +557,8 @@ class MainGUI :
 		if not self.window.is_active():
 			try:
 				statement_due, backup_due = self.query_date_reminders()
-			except psycopg2.Error as e:
-				print(e)
+			except psycopg2.Error:
+				log.exception("the date reminders were not read")
 				DB.rollback()
 			else:
 				self.apply_date_reminders(statement_due, backup_due)
@@ -623,50 +623,50 @@ class MainGUI :
 		try:
 			self.populate_to_do_treeview()
 			self.load_statistics()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not loaded")
 		DB.rollback()
 
 	def invoices_changed (self, broadcaster, invoice_id, is_remote):
 		try:
 			self.load_invoice_statistics()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not refreshed")
 		DB.rollback()
 
 	def purchase_orders_changed (self, broadcaster, po_id):
 		try:
 			self.load_purchase_order_statistics()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not refreshed")
 		DB.rollback()
 
 	def job_sheets_changed (self, broadcaster, job_sheet_id, is_remote):
 		try:
 			self.load_job_sheet_statistics()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not refreshed")
 		DB.rollback()
 
 	def documents_changed (self, broadcaster, document_id, is_remote):
 		try:
 			self.load_document_statistics()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not refreshed")
 		DB.rollback()
 
 	def loans_changed (self, broadcaster, loan_id, is_remote):
 		try:
 			self.refresh_loan_reminders()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not refreshed")
 		DB.rollback()
 
 	def resources_changed (self, broadcaster, resource_id, is_remote):
 		try:
 			self.refresh_resource_reminders()
-		except psycopg2.Error as e:
-			print(e)
+		except psycopg2.Error:
+			log.exception("the main window was not refreshed")
 		DB.rollback()
 
 	def load_statistics (self):
@@ -793,8 +793,7 @@ class MainGUI :
 			broadcaster.emit("shutdown")
 			DB.close ()
 		except Exception as e:
-			print (e)
-			pass
+			log.warning("while closing: %s", e)
 		Gtk.main_quit()
 
 	def statement_window(self, widget = None):

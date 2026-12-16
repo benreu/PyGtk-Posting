@@ -523,7 +523,6 @@ class ProductEditMainGUI (Gtk.Builder):
 			self.get_object('revenue_entry').set_text(row[1])
 			break
 		else:
-			print("No revenue accounts available")
 			self.show_message ("No revenue accounts available")
 		c.execute("SELECT number, name FROM gl_accounts "
 							"WHERE expense_account = True "
@@ -533,7 +532,6 @@ class ProductEditMainGUI (Gtk.Builder):
 			self.get_object('expense_entry').set_text(row[1])
 			break
 		else:
-			print("No expense accounts available")
 			self.show_message ("No expense accounts available")
 		self.inventory_account = None
 		c.execute("SELECT id FROM tax_rates WHERE standard = True ")

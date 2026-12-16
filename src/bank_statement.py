@@ -27,6 +27,9 @@ from constants import ui_directory
 import user_manual
 from accounts import expense_tree
 import admin_utils
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/bank_statement.ui"
 
@@ -421,7 +424,7 @@ class GUI(Gtk.Builder):
 						(text, transaction_id))
 		except psycopg2.DataError as e:
 			DB.rollback()
-			print (e)
+			log.warning("not a date: %s", e)
 			self.get_object('label10').set_label(str(e))
 			dialog = self.get_object('dialog2')
 			dialog.run()

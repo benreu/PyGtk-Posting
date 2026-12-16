@@ -21,6 +21,9 @@ from db import transactor
 from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/shipping_info.ui"
 
@@ -298,6 +301,7 @@ class ShippingInfoGUI(Gtk.Builder):
 			DB.commit()
 		except Exception as e:
 			DB.rollback()
+			log.exception("the shipment was not saved")
 			self.show_message(str(e))
 		else:
 			if billed_invoice_id != None:

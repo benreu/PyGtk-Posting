@@ -19,6 +19,9 @@ from gi.repository import Gtk
 from db_connection import DB
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/tax_rates.ui"
 
@@ -182,7 +185,7 @@ class TaxRateGUI:
 								"WHERE id = %s", (self.tax_rate_id,))
 			DB.commit()
 		except Exception as e:
-			print (e)
+			log.info("in use, so another is asked for: %s", e)
 			DB.rollback()
 			self.builder.get_object('label5').set_label(str(e))
 			self.builder.get_object('button1').set_sensitive(False)

@@ -21,6 +21,9 @@ from constants import ui_directory
 import user_manual
 import calculator
 from inventory import inventorying
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/inventory/inventory_transfer.ui"
 
@@ -258,6 +261,7 @@ class InventoryTransferGUI(Gtk.Builder):
 									notes)
 		except Exception as e:
 			DB.rollback()
+			log.exception("the stock was not moved")
 			self.show_message ("The stock was not moved",
 								str(e))
 			self.set_post_sensitive ()

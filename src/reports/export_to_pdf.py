@@ -23,6 +23,9 @@ from gi.repository import EvinceView, EvinceDocument, PangoCairo, Pango
 import cairo
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/reports/export_to_pdf.ui"
 
@@ -59,7 +62,8 @@ class ExportToPdfGUI(Gtk.Builder):
 				cell_area = column.get_area()
 				renderer = cell_area.get_cells()[0]
 				if type(renderer) != gi.repository.Gtk.CellRendererText:
-					print (type(renderer), 'is not supported yet for pdf export')
+					log.warning("%s is not supported yet for pdf export",
+								type(renderer))
 					continue
 				specs.append(cell_area.attribute_get_column(renderer, "text"))
 				specs.append(renderer.get_property("ellipsize"))
@@ -109,7 +113,8 @@ class ExportToPdfGUI(Gtk.Builder):
 		elif type(self.store) is type(Gtk.ListStore()):
 			self.create_from_liststore()
 		else: # should not be reached
-			print (type(self.store), "is still in testing for pdf export")
+			log.warning("%s is still in testing for pdf export",
+						type(self.store))
 			self.create_from_liststore()
 			#error = "%s is an invalid treestore model!" % type(self.store)
 			#raise Exception(error)

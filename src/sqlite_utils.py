@@ -17,6 +17,9 @@
 
 import os, apsw
 import constants, credentials
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def get_apsw_connection():
@@ -42,7 +45,7 @@ def make_private (path):
 		finally:
 			os.close(fd)
 	except OSError as e:
-		print("sqlite_utils: could not make %s private: %s" % (path, e))
+		log.warning("could not make %s private: %s", path, e)
 
 def move_passwords_to_keyring(cursor):
 	'''Move the database passwords this file used to keep in plain text into
@@ -70,8 +73,8 @@ def move_passwords_to_keyring(cursor):
 										credentials.postgres_host(host, port),
 										user, password)
 		except credentials.CredentialError as e:
-			print("sqlite_utils: database passwords stay in local_settings "
-					"until the login keyring can take them: %s" % e)
+			log.warning("database passwords stay in local_settings until the "
+						"login keyring can take them: %s", e)
 			break
 		cursor.execute("UPDATE postgres_conn SET password = '' "
 						"WHERE host = ? AND port = ? AND user = ?",

@@ -30,8 +30,10 @@ transmission report, so nothing here can say that a fax arrived.'''
 import gi
 gi.require_version('Poppler', '0.18')
 from gi.repository import Gtk, GLib, Poppler
-import re, subprocess, traceback
+import logging, re, subprocess
 import user_manual
+
+log = logging.getLogger(__name__)
 
 FAX_QUEUE = "BRFAX"
 # the driver's own number check passes digits and commas (a comma is a pause)
@@ -122,7 +124,7 @@ def cancel_jobs (job_ids):
 		import cups
 		conn = cups.Connection()
 	except Exception as e:
-		traceback.print_exc()
+		log.exception("CUPS could not be asked to cancel %s", job_ids)
 		return {job_id: str(e) or type(e).__name__ for job_id in job_ids}
 	# what CUPS answers for a job that does not exist, or is already
 	# canceled, aborted or completed
@@ -136,7 +138,7 @@ def cancel_jobs (job_ids):
 			if status not in gone:
 				failed[job_id] = message
 		except Exception as e:
-			traceback.print_exc()
+			log.exception("job %s was not canceled", job_id)
 			failed[job_id] = str(e) or type(e).__name__
 	return failed
 

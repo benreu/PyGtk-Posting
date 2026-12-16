@@ -23,6 +23,9 @@ from db_connection import DB
 from constants import ui_directory, sql_dir
 from sqlite_utils import get_apsw_connection
 from db.database_backup import connection_url, password_environment
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/db/database_restore.ui"
 
@@ -164,7 +167,7 @@ class RestoreGUI(Gtk.Builder):
 		try:
 			validity, pid = pty.spawn_finish(task)
 		except Exception as e:
-			print(e)
+			log.exception("the program that restores did not start")
 			self.show_error_dialog(str(e))
 			self.window.destroy()
 			return
@@ -205,7 +208,7 @@ class RestoreGUI(Gtk.Builder):
 		try:
 			validity, pid = pty.spawn_finish(task)
 		except Exception as e:
-			print(e)
+			log.exception("the program that restores did not start")
 			self.show_error_dialog(str(e))
 			self.window.destroy()
 			return
@@ -238,7 +241,7 @@ class RestoreGUI(Gtk.Builder):
 		try:
 			validity, pid = pty.spawn_finish(task)
 		except Exception as e:
-			print(e)
+			log.exception("the program that restores did not start")
 			self.show_error_dialog(str(e))
 			self.window.destroy()
 			return

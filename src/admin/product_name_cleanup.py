@@ -20,6 +20,9 @@ from db_connection import DB
 from constants import ui_directory, PRODUCT_LOCK_CLASSID
 import user_manual
 import product_name_rules
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/admin/product_name_cleanup.ui"
 
@@ -87,6 +90,7 @@ class ProductNameCleanupGUI ():
 			product_name_rules.install()
 		except Exception as e:
 			DB.rollback()
+			log.exception("the rules table was not brought up to date")
 			self.show_message("The rules table could not be brought up to "
 								"date, so rules added by a later release may "
 								"be missing:\n\n%s" % e)
@@ -99,6 +103,7 @@ class ProductNameCleanupGUI ():
 			product_name_rules.install()
 		except Exception as e:
 			DB.rollback()
+			log.exception("the rules table was not created")
 			self.show_message("Could not create the rules table:\n\n%s" % e)
 			return
 		self.load()
@@ -297,6 +302,7 @@ class ProductNameCleanupGUI ():
 		except Exception as e:
 			DB.rollback()
 			cursor.close()
+			log.exception("the rule was not saved")
 			self.show_message("Could not save the rule:\n\n%s" % e)
 			self.populate_rule_store()
 			return

@@ -16,7 +16,7 @@
 
 
 from gi.repository import Gtk, Gdk, GLib
-import subprocess, psycopg2, re, traceback
+import logging, subprocess, psycopg2, re
 from datetime import datetime
 from decimal import Decimal
 from invoice import invoice_create
@@ -28,6 +28,8 @@ import calculator
 from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/invoice_window.ui"
 
@@ -806,7 +808,7 @@ class InvoiceGUI:
 			DB.commit()
 		except Exception as e:
 			DB.rollback()
-			traceback.print_exc()
+			log.exception("the invoice was not posted")
 			self.show_error_dialog ("The invoice was not posted:\n%s" % 
 									GLib.markup_escape_text(str(e)))
 			return
@@ -926,7 +928,7 @@ class InvoiceGUI:
 			DB.commit()
 		except Exception as e:
 			DB.rollback() # an aborted transaction would poison every later query
-			traceback.print_exc()
+			log.exception("the invoice was not updated")
 			self.show_error_dialog ("The invoice was not updated:\n%s" %
 									GLib.markup_escape_text(str(e)))
 			return

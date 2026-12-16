@@ -21,6 +21,9 @@ from gi.repository import Gtk, GLib, Poppler
 import os
 from db_connection import DB
 from constants import ui_directory, preferences_path
+import logging
+
+log = logging.getLogger(__name__)
 
 class Operation (Gtk.PrintOperation):
 	settings_file = None
@@ -38,7 +41,7 @@ class Operation (Gtk.PrintOperation):
 			try:
 				settings = Gtk.PrintSettings.new_from_file(self.settings_file)
 			except Exception as e:
-				print ("Error when loading print settings file: ", str(e))
+				log.info("no saved print settings: %s", e)
 				settings = Gtk.PrintSettings()
 			self.set_print_settings(settings)
 		if file_to_print:

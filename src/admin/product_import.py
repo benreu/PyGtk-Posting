@@ -23,6 +23,9 @@ from db_connection import DB
 from constants import ui_directory
 import user_manual
 import product_name_rules
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/admin/product_import.ui"
 
@@ -224,7 +227,7 @@ class ProductsImportGUI(Gtk.Builder):
 				while Gtk.events_pending():
 					Gtk.main_iteration()
 			except IntegrityError as e:
-				print (e)
+				log.warning("products not imported: %s", e)
 				self.show_message (str(e))
 				c.close()
 				DB.rollback()

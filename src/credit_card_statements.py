@@ -23,6 +23,9 @@ from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
 import admin_utils
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/credit_card_statements.ui"
 
@@ -189,7 +192,7 @@ class CreditCardStatementGUI:
 		except psycopg2.DataError as e:
 			cursor.close()
 			DB.rollback()
-			print (e)
+			log.warning("not a date: %s", e)
 			self.show_error_dialog(str(e))
 			return
 		cursor.close()

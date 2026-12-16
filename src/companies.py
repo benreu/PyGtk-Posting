@@ -16,11 +16,10 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import subprocess
 from constants import ui_directory
 import user_manual
-from constants import log_file as LOG_FILE
 from sqlite_utils import get_apsw_connection
+import db_connection
 
 UI_FILE = ui_directory + "/companies.ui"
 
@@ -50,8 +49,7 @@ class OpenCompanyGUI(Gtk.Builder):
 		if iter_ == None:
 			return
 		row_id = model[iter_][0]
-		subprocess.Popen(["./src/main.py", 
-							"database %s" % row_id, str(LOG_FILE)])
+		db_connection.open_another(row_id)
 
 	def switch_to_company_clicked (self, button):
 		selection = self.get_object('treeview_selection')
@@ -59,8 +57,7 @@ class OpenCompanyGUI(Gtk.Builder):
 		if iter_ == None:
 			return
 		row_id = model[iter_][0]
-		subprocess.Popen(["./src/main.py", 
-							"database %s" % row_id, str(LOG_FILE)])
+		db_connection.open_another(row_id)
 		Gtk.main_quit()
 
 

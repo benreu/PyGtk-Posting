@@ -33,6 +33,9 @@ from db_connection import DB, background_connection
 from constants import ui_directory
 import emailing, mbox_import
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/mbox_import_window.ui"
 
@@ -130,6 +133,7 @@ class MboxImportGUI (Gtk.Builder):
 					importer = mbox_import.Importer(conn)
 					count, earliest, latest = importer.scan(path)
 			except Exception as e:
+				log.exception("the mail file was not read")
 				GLib.idle_add(self.finished, str(e))
 				return
 			if count == 0:
@@ -166,6 +170,7 @@ class MboxImportGUI (Gtk.Builder):
 					summary = self.importer.run(path, folder, outgoing,
 												link, progress)
 			except Exception as e:
+				log.exception("the mail file was not read")
 				GLib.idle_add(self.finished, str(e))
 				return
 			finally:

@@ -16,42 +16,54 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib
-import sys, logging, traceback
-from constants import ui_directory, log_file
+import os
+import error_log
 
-UI_FILE = ui_directory + "/traceback_handler.ui"
+# not constants.ui_directory: this has to work before set_directories() has
+# run, and when it is what failed
+def ui_file ():
+	here = os.path.dirname(os.path.abspath(__file__))
+	if here.startswith('/usr/'):
+		return '/usr/share/pygtk_posting/ui/traceback_handler.ui'
+	return os.path.join(here, 'traceback_handler.ui')
 
-class Log :
+window = None
+
+def install ():
+	error_log.add_listener(on_error)
+
+def on_error (problem, error):
+	"any thread; a window may only be touched by the main one"
+	GLib.idle_add(show, problem)
+
+def show (problem):
+	global window
+	if window is None:
+		window = ErrorWindow()
+	window.add(problem)
+	return False # once
+
+def show_until_closed ():
+	"for an error that kept Gtk.main() from being reached"
+	while GLib.MainContext.default().iteration(False):
+		pass
+	if window is not None and window.window.get_visible():
+		window.window.connect('hide', Gtk.main_quit)
+		Gtk.main()
+
+
+class ErrorWindow :
 	def __init__(self):
-		
 		self.builder = Gtk.Builder()
-		self.builder.add_from_file(UI_FILE)
+		self.builder.add_from_file(ui_file())
 		self.builder.connect_signals(self)
-		self.logger = logging.getLogger("PyGtk Posting")
-		c_handler = logging.StreamHandler()
-		c_handler.setLevel(logging.WARNING)
-		c_format = logging.Formatter('%(message)s')
-		self.logger.addHandler(c_handler)
-		if log_file != None:
-			f_handler = logging.FileHandler(log_file)
-			f_handler.setLevel(logging.DEBUG)
-			f_format = logging.Formatter('%(message)s')
-			self.logger.addHandler(f_handler)
-		sys.excepthook = self.exception_handler
+		self.window = self.builder.get_object('traceback_window')
 
-	def exception_handler (self, type_, value, tb):
-		"Catch uncaught exceptions and show them with Glib's idle_add since"
-		"we cannot access widgets directly without Gtk knowing what is going on"
-		GLib.idle_add(self.show_traceback, type_, value, tb)
-	
-	def show_traceback (self, type_, value, tb):
+	def add (self, problem):
 		buf = self.builder.get_object('traceback_buffer')
-		for text in traceback.format_exception(type_, value, tb):
-			buf.insert(buf.get_end_iter(), text)
-			self.logger.error(text.strip("\n"))
-		window = self.builder.get_object('traceback_window')
-		window.show_all()
-		window.present()
+		buf.insert(buf.get_end_iter(), problem.text)
+		self.window.show_all()
+		self.window.present()
 
 	def clear_and_close_clicked (self, window):
 		"the window object is passed from the button clicked event"
@@ -65,5 +77,3 @@ class Log :
 	def window_delete_event (self, window, event):
 		window.hide()
 		return True
-
-		

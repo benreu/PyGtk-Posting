@@ -190,7 +190,6 @@ class ProductPrintLabelGUI (Gtk.Builder):
 		return kind, os.path.join(template_dir, name)
 
 	def print_label (self):
-		print("print")
 		product_name = self.get_object('product_name_entry').get_text()
 		barcode = self.get_object('barcode_entry').get_text()
 		printer_id = self.get_object('printer_combo').get_active_id()

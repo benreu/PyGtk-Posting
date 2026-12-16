@@ -20,6 +20,9 @@ import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/catalog_creator.ui"
 
@@ -308,7 +311,7 @@ class CatalogCreatorGUI(Gtk.Builder):
 		try:
 			t.render(product_list) #the product_list holds all the catalog info
 		except Exception as e:
-			print (e)
+			log.exception("the catalog was not made")
 			dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,
 										buttons = Gtk.ButtonsType.CLOSE)
 			dialog.set_transient_for(self.window)

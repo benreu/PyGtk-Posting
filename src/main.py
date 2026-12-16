@@ -17,46 +17,44 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-import gi
-gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, GObject, GLib
-import psycopg2, apsw, os, shutil, sys, re
-import faulthandler, signal
-import sqlite_utils
-import db_connection
+import sys
 
-# faulthandler writes to stderr, which run.sh already tees into the session log,
-# so these need no plumbing of their own. 'kill -USR1 <pid>' dumps every thread's
-# stack - the way to find out what a hung or spinning main loop is actually doing
-# - and enable() does the same for a hard crash, eg. the segfault from freeing a
-# connection out from under a thread still holding a cursor on it.
-faulthandler.enable()
-faulthandler.register(signal.SIGUSR1)
+import error_log
 
 
-def main_app():
+def parse_args (args):
+	'''How the program was started, as (log file, connection, dev mode).
+
+	"database 3" opens that row of db_connections, which is how another company
+	is opened. A path is the log file, from a launcher that still names one;
+	error_log names it otherwise. The launchers pass --normal, because no
+	arguments at all is main.py run from an editor, which is dev mode: that
+	skips the admin password, so it must never be what a launcher gets.'''
+	log_file = None
+	database = None
+	for arg in args:
+		if arg.startswith('database '):
+			database = arg[len('database '):]
+		elif arg.startswith('/'):
+			log_file = arg
+	return log_file, database, args == []
+
+def main_app (log_file, database, dev_mode):
+	# in here rather than at the top of the file, so that a library which is
+	# missing or broken is in the log and on the screen too
+	import gi
+	gi.require_version('Gtk', '3.0')
+	from gi.repository import Gtk
+	import traceback_handler
+	traceback_handler.install()
 	import constants
+	import db_connection
+	constants.log_file = log_file
+	constants.dev_mode = dev_mode
 	db_connection.install_safe_signal_connect()
 	db_connection.install_deferred_window_show()
-	log_file = None
-	try:
-		variable = sys.argv[1]
-		if 'database ' in variable:
-			database_to_connect = re.sub('database ', '', variable)
-			log_variable = sys.argv[2]
-			if log_variable != 'None':
-				log_file = variable
-		else:
-			database_to_connect = None
-			log_file = variable
-	except Exception as e:
-		print ("Non-fatal: %s when trying to retrieve sys args" % e)
-		database_to_connect = None
-		constants.dev_mode = True
 	constants.set_directories()
-	constants.log_file = log_file
-	result = db_connection.connect(database_to_connect)
-	if result == True:
+	if db_connection.connect(database):
 		import main_window
 		app = main_window.MainGUI()
 	else:
@@ -64,6 +62,26 @@ def main_app():
 		database_tools.GUI(True)
 	Gtk.main()
 
-		
-if __name__ == "__main__":	
-	sys.exit(main_app())
+def startup_failed ():
+	"show the error main_app could not start because of, if Gtk itself works"
+	try:
+		import traceback_handler
+		traceback_handler.show_until_closed()
+	except Exception:
+		error_log.capture(*sys.exc_info())
+
+def main ():
+	log_file, database, dev_mode = parse_args(sys.argv[1:])
+	log_file = error_log.start(log_file)
+	try:
+		main_app(log_file, database, dev_mode)
+	except Exception:
+		# launched from the menu there is no terminal to see a traceback on, so
+		# the program would simply not open
+		error_log.capture(*sys.exc_info())
+		startup_failed()
+		return 1
+
+
+if __name__ == "__main__":
+	sys.exit(main())

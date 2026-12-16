@@ -20,6 +20,9 @@ from db_connection import DB
 import product_name_rules
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/expense_products.ui"
 
@@ -136,7 +139,7 @@ class GUI(Gtk.Builder):
 			c.execute("DELETE FROM products WHERE id = %s ", 
 								(product_id,))
 		except psycopg2.IntegrityError as e:
-			print (e)
+			log.info("in use, so marked deleted instead: %s", e)
 			DB.rollback()
 			c.execute("UPDATE products SET deleted = TRUE "
 								"WHERE id = %s ", (product_id,))

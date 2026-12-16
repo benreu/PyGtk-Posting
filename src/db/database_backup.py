@@ -22,6 +22,9 @@ import time, os, signal, psycopg2
 from db_connection import DEFAULT_CONNECT_TIMEOUT
 from constants import ui_directory
 from sqlite_utils import get_apsw_connection
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/db/database_backup.ui"
 
@@ -127,7 +130,7 @@ class BackupGUI(Gtk.Builder):
 			try:
 				os.kill(self.child_pid, signal.SIGTERM)
 			except Exception as e:
-				print(e)
+				log.warning("pg_dump was not stopped: %s", e)
 			self.child_pid = None
 		self.get_object('backup_window').destroy()
 
@@ -156,7 +159,7 @@ class BackupGUI(Gtk.Builder):
 		try:
 			validity, self.child_pid = pty.spawn_finish(task)
 		except Exception as e:
-			print(e)
+			log.exception("pg_dump did not start")
 			self.show_error_dialog(str(e))
 			return
 		self.get_object('button1').set_label('Cancel')
@@ -200,7 +203,7 @@ class BackupGUI(Gtk.Builder):
 			finally:
 				db.close()
 		except psycopg2.Error as e:
-			print(e)
+			log.warning("the backup date was not saved: %s", e)
 			self.show_error_dialog("The backup is finished, but its date could "
 									"not be saved:\n%s" % e)
 			return

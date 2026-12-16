@@ -96,9 +96,6 @@ class DocumentGUI:
 		self.builder.get_object('menuitem4').set_active(email) #set the email checkbox
 		DB.rollback()
 
-	def drag_finish(self, wid, context, x, y, time):
-		print (wid, context, x, y, time)
-
 	def on_drag_motion(self, wid, context, x, y, time):
 		#print wid
 		#l.set_text('\n'.join([str(t) for t in context.targets]))

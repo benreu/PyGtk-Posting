@@ -287,35 +287,22 @@ class PayStubGUI:
 		if self.employee_id == str(0):
 			for line in self.employee_store:
 				if line[0] == 0:
-					print(line[0] + ' returning')
 					continue
 				else:				
 					self.employee_id =line[0]
 					self.print_directly = True
 					self.view_temporary = True
-					if self.employee_id == str(0):
-						print('payroll complete')
-						pass
-					else:
+					if self.employee_id != str(0):
 						self.populate_py3o_self_data()
 						if self.wage_ttl_pmt != "0.00":
 							self.print_time_sheet ()
-							print(self.employee_id + ' printing temporary' )
-						else:
-							print(self.employee_id + ' wage total is zero this month - skipping' )
 		else:
 			self.print_directly = False
 			self.view_temporary = True
-			if self.employee_id == str(0):
-				print('payroll complete')
-				pass
-			else:
+			if self.employee_id != str(0):
 				self.populate_py3o_self_data()
 				if self.wage_ttl_pmt != "0.00":
 					self.print_time_sheet ()
-					print(self.employee_id + ' printing temporary' )
-				else:
-					print(self.employee_id + ' wage total is zero this month - skipping' )
 				self.populate_employee_combobox ()
 		DB.rollback()
 
@@ -349,7 +336,6 @@ class PayStubGUI:
 	def close_pay_period_pay_balance(self):
 		self.view_temporary = False
 		if self.employee_id == str(0):
-			print('payroll complete')
 			pass
 		else:
 			self.populate_py3o_self_data()
@@ -508,7 +494,6 @@ class PayStubGUI:
 			description = row[1]
 			amount = row[2]
 			entry_id  = row[4]
-			print(entry_id)
 			paid = row[5]
 
 			if paid == False:

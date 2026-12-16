@@ -44,6 +44,9 @@ from email.utils import formataddr, parseaddr, make_msgid, formatdate, \
 import mimetypes, re, smtplib, ssl, threading
 from db_connection import DB
 import credentials
+import logging
+
+log = logging.getLogger(__name__)
 
 NET_TIMEOUT = 30 # seconds. smtplib's own default means "no timeout at all"
 # Most servers refuse somewhere between 10 and 25 MB, and refuse it after the
@@ -276,6 +279,7 @@ def record (acct, message, body, folder = '', filed = None, links = ()):
 		DB.commit()
 		return row_id
 	except Exception as e:
+		log.exception("the send was not recorded")
 		# the connection is left usable: an uncommitted failed statement makes
 		# every later one in the transaction fail too, and the rest of the
 		# program is still running in it
@@ -369,6 +373,7 @@ def send_and_report (parent, to, subject, body, attachments = (), cc = (),
 		except Exception as e:
 			# an unexpected failure on a thread would otherwise be a traceback
 			# on stderr and a window that sits there looking like it worked
+			log.exception("the email was not sent")
 			error = e
 		if error is None and acct.imap_host != '':
 			# only now: filing a copy of a message that never went would be a
@@ -379,6 +384,7 @@ def send_and_report (parent, to, subject, body, attachments = (), cc = (),
 			except (MailError, credentials.CredentialError) as e:
 				not_filed = e
 			except Exception as e:
+				log.exception("the copy was not filed")
 				not_filed = e
 		GLib.idle_add(report, error, not_filed, filed, appended)
 

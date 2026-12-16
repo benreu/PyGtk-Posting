@@ -21,6 +21,9 @@ from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
 import calculator
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/inventory/inventory_count.ui"
 
@@ -340,6 +343,7 @@ class InventoryCountGUI(Gtk.Builder):
 			corrected = inventorying.close_count (summary_id)
 		except Exception as e:
 			DB.rollback()
+			log.exception("the count was not closed")
 			self.show_message ("The count was not closed",
 								GLib.markup_escape_text(str(e)))
 			return

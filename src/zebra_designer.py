@@ -37,6 +37,9 @@ engine and its gtkui frontend, and ignores the Qt frontend and the test suite
 
 import os, sys
 from gi.repository import Gtk, GLib
+import logging
+
+log = logging.getLogger(__name__)
 
 # The designer imports itself absolutely, as "from zplcore import ...", so its
 # own directory goes on the path rather than its imports being rewritten. That
@@ -416,6 +419,7 @@ class ZebraDesignerGUI (ZPLViewerWindow):
 										self._warn_control_redefined)
 			return True
 		except Exception as e:
+			log.exception("template %s did not open", name)
 			self.show_error_dialog("Failed to open %s: %s" % (name, e))
 			self.update_status("Error opening template")
 			return False
@@ -533,6 +537,7 @@ class ZebraDesignerGUI (ZPLViewerWindow):
 		try:
 			content = self.design_canvas.to_zpl()
 		except Exception as e:
+			log.exception("no ZPL was made")
 			self.show_error_dialog("Failed to generate ZPL: %s" % e)
 			return None
 		if not content.strip() or content == "^XA\n^XZ":

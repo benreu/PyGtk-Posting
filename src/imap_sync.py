@@ -47,9 +47,13 @@ from gi.repository import Gio, GLib
 from email import message_from_bytes, policy
 from email.utils import parseaddr, parsedate_to_datetime
 import email.errors, imaplib, re, ssl, threading
+import psycopg2
 from db_connection import DB, background_connection, broadcaster
 from constants import MAIL_SYNC_LOCK_CLASSID
 import credentials, emailing
+import logging
+
+log = logging.getLogger(__name__)
 
 POLL_SECONDS = 300
 # how many messages one FETCH asks for. Big enough that 12,000 is two dozen
@@ -241,8 +245,16 @@ class Watcher (object):
 			self.begin()
 		except Exception as e:
 			# nothing from a mail server may stop the timer
-			print("imap_sync: %s" % e)
+			self.report(e)
 		return True
+
+	def report (self, error):
+		'''A server out of reach is said in one line, as it can be every five
+		minutes for days. Anything else is a fault in here.'''
+		expected = isinstance(error, (OSError, imaplib.IMAP4.error,
+							emailing.MailError, credentials.CredentialError,
+							psycopg2.OperationalError))
+		log.warning("%s", error, exc_info = not expected)
 
 	def begin (self):
 		'''Start a pass, on the main thread. Reads the account from the shared
@@ -291,7 +303,7 @@ class Watcher (object):
 					except Exception:
 						pass
 		except Exception as e:
-			print("imap_sync: %s" % e)
+			self.report(e)
 		finally:
 			# whatever happened, the next tick must be able to start. Without
 			# this a single failure leaves the flag set and nothing ever syncs
@@ -341,8 +353,8 @@ class Watcher (object):
 		second lock on the same door.'''
 		result, _ = mailbox.select('"%s"' % folder, readonly = True)
 		if result != 'OK':
-			print("imap_sync: %s would not open %s: %s"
-					% (mailbox.host, folder, result))
+			log.warning("%s would not open %s: %s",
+						mailbox.host, folder, result)
 			return None, None
 		return (self.untagged(mailbox, 'UIDVALIDITY'),
 				self.untagged(mailbox, 'UIDNEXT'))
@@ -370,7 +382,7 @@ class Watcher (object):
 			except (email.errors.MessageError, ValueError, TypeError) as e:
 				# one unreadable message does not stop the slice, and the uid
 				# is not recorded, so it will be offered again next time
-				print("imap_sync: %s in %s: %s" % (folder, start, e))
+				log.warning("%s in %s: %s", folder, start, e)
 				continue
 			if row != None:
 				rows.append(row)

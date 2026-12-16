@@ -16,8 +16,12 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import GLib, GObject, Gtk
-import time, threading, contextlib, traceback, psycopg2, psycopg2.extensions
+import contextlib, os, subprocess, sys, threading, time, traceback
+import psycopg2, psycopg2.extensions
 import sqlite_utils, credentials
+import logging
+
+log = logging.getLogger(__name__)
 
 DEFAULT_CONNECT_TIMEOUT = 5
 MAX_RECONNECT_ATTEMPTS = 5
@@ -110,6 +114,16 @@ def get_db_params(row_id):
 	return _fetch_params(constants.sqlite_connection, row_id)
 
 
+def open_another(row_id):
+	'''Open a row of db_connections in a Posting of its own, with a log of its
+	own. main.py is beside this file in a checkout and in an installed .deb
+	alike, which ./src/main.py was not.'''
+	import constants
+	main = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'main.py')
+	subprocess.Popen([sys.executable, main, "database %s" % row_id],
+						cwd = constants.cur_dir)
+
+
 def saved_connection_params(row_id):
 	'''_fetch_params for a row of db_connections, from a worker thread: it can
 	wait on a keyring prompt, and it opens local_settings for itself rather
@@ -185,8 +199,9 @@ def _warn_off_main_thread(what):
 	if site in _off_thread_warned:
 		return  # one line per offending call site, not per call
 	_off_thread_warned.add(site)
-	print("db_connection: WARNING - DB.%s() called from thread '%s' at %s; use "
-			"background_connection() for worker-thread queries" % (what, worker, site))
+	log.warning("DB.%s() called from thread '%s' at %s; use "
+				"background_connection() for worker-thread queries",
+				what, worker, site)
 
 
 class DBCursor:
@@ -294,8 +309,8 @@ class DBConnection:
 						credentials.postgres_host(params['host'], params['port']),
 						params['user'], typed)
 			except credentials.CredentialError as e:
-				print("db_connection: %s\nThe password is kept for this session "
-						"only, and asked for again next time." % e)
+				log.warning("%s\nThe password is kept for this session only, "
+							"and asked for again next time.", e)
 		self.db_name = params['dbname']
 		# kept so a reconnect, and background_connection(), dial the same server
 		# without re-reading the sqlite settings file or the keyring
@@ -329,8 +344,8 @@ class DBConnection:
 		for fn in list(self._listeners):
 			try:
 				fn(event, attempt, max_attempts)
-			except Exception as e:
-				print("db_connection: reconnect listener error: %s" % e)
+			except Exception:
+				log.exception("a reconnect listener failed on '%s'", event)
 
 	def _pump(self, seconds):
 		# lets the main loop paint the "Reconnecting..." dialog and animate its
@@ -388,7 +403,7 @@ class DBConnection:
 			self._reconnecting = True
 			success = False
 			try:
-				print("db_connection: connection lost, reconnecting")
+				log.warning("connection lost, reconnecting")
 				# drop the io watch on the dead socket first, so it can't wake
 				# on_db_readable mid-reconnect and queue yet another reconnect
 				self._notify('disconnected')
@@ -407,8 +422,8 @@ class DBConnection:
 						success = True
 						break
 					except psycopg2.OperationalError as e:
-						print("db_connection: reconnect attempt %d/%d failed: %s"
-								% (attempt + 1, MAX_RECONNECT_ATTEMPTS, e))
+						log.warning("reconnect attempt %d/%d failed: %s",
+									attempt + 1, MAX_RECONNECT_ATTEMPTS, e)
 						self._pump(delay)
 						delay = min(delay * 2, RECONNECT_BACKOFF_CAP)
 			finally:
@@ -574,8 +589,8 @@ class _SafeSignalProxy:
 			try:
 				return attr(*args, **kwargs)
 			except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
-				print("db_connection: %s.%s during reconnect: %s" %
-						(type(self._target).__name__, name, e))
+				log.exception("%s.%s failed on the database connection",
+								type(self._target).__name__, name)
 				_report_connection_error()
 		return wrapper
 
@@ -719,7 +734,7 @@ class Broadcast(GObject.GObject):
 		try:
 			ACCOUNTS.populate_accounts()
 		except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
-			print("db_connection: catch up: %s" % e)
+			log.warning("catch up: %s", e)
 			return False # gone again, and the next reconnect starts this over
 		for signal in ('products_changed', 'contacts_changed',
 						'clock_entries_changed', 'mail_messages_changed',
@@ -807,7 +822,7 @@ class Broadcast(GObject.GObject):
 			# the connection died while handling a background notification - DB has
 			# already reconnected (or is reconnecting) via the cursor that hit this;
 			# there's no user action to retry here, so just skip this refresh
-			print("db_connection: on_db_readable: %s" % e)
+			log.warning("notifications could not be read: %s", e)
 			return False
 		return True
 
@@ -870,7 +885,7 @@ def connect(row_id):
 	try:
 		db = DBConnection(row_id)
 	except psycopg2.OperationalError as e:
-		print(e.args[0])
+		log.error("no connection: %s", e)
 		db_name = 'False'
 		return False
 	DB = db

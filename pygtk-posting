@@ -1,15 +1,6 @@
 #!/bin/bash
 
-config_dir=$HOME"/.config/posting/"
-if [ ! -d $config_dir ]; then
-	mkdir $config_dir
-fi
-log_dir=$HOME"/.config/posting/logs"
-if [ ! -d $log_dir ]; then
-	mkdir $log_dir
-fi
-LOG_FILE=$log_dir/`echo $0|date +%Y-%m-%d:%H:%M:%S`
-echo "log file is" $LOG_FILE
+# the log of each session is kept by Posting itself: see error_log.py
 cd /usr/lib/python3/dist-packages/pygtk_posting/
-python3 -u ./main.py $LOG_FILE |& tee $LOG_FILE
-
+# --normal is not dev mode, which main.py is in when it is given nothing
+exec python3 ./main.py --normal

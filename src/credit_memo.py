@@ -16,13 +16,15 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, Gdk, GLib
-import psycopg2, traceback
+import logging, psycopg2
 from dateutils import DateTimeCalendar
 from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
 import calculator
 from inventory import inventorying
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/credit_memo.ui"
 
@@ -594,7 +596,7 @@ class CreditMemoGUI:
 			DB.commit()
 		except Exception as e:
 			DB.rollback() # the stock may not come back without the ledger
-			traceback.print_exc()
+			log.exception("the credit memo was not posted")
 			button.set_sensitive(True)
 			self.show_message ("The credit memo was not posted:\n%s" %
 								GLib.markup_escape_text(str(e)))

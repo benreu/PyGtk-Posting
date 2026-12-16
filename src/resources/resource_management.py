@@ -22,6 +22,9 @@ import spell_check
 from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/resources/resource_management.ui"
 
@@ -596,6 +599,7 @@ class ResourceManagementGUI:
 				  				"WHERE time_clock_projects.resource_id = %s",
 								(subject, resource_id, subject, resource_id))
 		except Exception as e:
+			log.exception("the resource was not saved")
 			cursor.close()
 			self.show_message (e)
 			DB.rollback ()

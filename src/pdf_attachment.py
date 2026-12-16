@@ -26,6 +26,9 @@ from subprocess import call
 import os, sane
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/pdf_attachment.ui"
 
@@ -110,7 +113,7 @@ class PdfAttachmentWindow (Gtk.Builder):
 			self.get_object('button8').set_sensitive (True)
 			self.get_object('notify_revealer').set_reveal_child(False)
 		except Exception as e: # show in app error notify bar
-			print (e)
+			log.exception("%s can not be shown", self.file)
 			self.get_object('error_label').set_text(str(e))
 			self.get_object('notify_revealer').set_reveal_child(True)
 			self.get_object('button8').set_sensitive (False)

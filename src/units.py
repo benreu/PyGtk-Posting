@@ -21,6 +21,9 @@ from db_connection import DB
 from constants import ui_directory
 import user_manual
 import calculator
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/units.ui"
 
@@ -269,6 +272,7 @@ class UnitsGUI:
 			#rather than leaving one on screen that was never written.
 			DB.rollback()
 			cursor.close()
+			log.warning("the unit was not saved: %s", e)
 			self.show_message ("That unit could not be saved, which probably "
 								"means another unit already has that name.",
 								str(e))

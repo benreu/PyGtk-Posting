@@ -440,7 +440,7 @@ class CancelJobsTest(unittest.TestCase):
 						None), {})
 
 	def test_a_job_that_may_still_be_held_is_returned(self):
-		with mock.patch.object(faxing.traceback, 'print_exc'):
+		with mock.patch.object(faxing.log, 'exception'):
 			failed = self.cancel([5, 6, 7],
 						cups.IPPError(cups.IPP_FORBIDDEN, 'Forbidden'),
 						RuntimeError('server went away'), None)
@@ -449,7 +449,7 @@ class CancelJobsTest(unittest.TestCase):
 	def test_no_scheduler_returns_every_job(self):
 		with mock.patch.object(cups, 'Connection',
 						side_effect = RuntimeError('failed to connect')), \
-				mock.patch.object(faxing.traceback, 'print_exc'):
+				mock.patch.object(faxing.log, 'exception'):
 			self.assertEqual(faxing.cancel_jobs([5, 6]),
 							{5: 'failed to connect', 6: 'failed to connect'})
 

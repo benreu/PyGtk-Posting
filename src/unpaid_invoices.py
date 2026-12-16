@@ -23,6 +23,7 @@ from db_connection import DB, broadcaster
 from constants import ui_directory
 import user_manual
 from sqlite_utils import get_apsw_connection
+import logging
 
 UI_FILE = ui_directory + "/unpaid_invoices.ui"
 
@@ -712,6 +713,7 @@ class GUI (Gtk.Builder):
 				pdf_result[0] = output_path
 				log("Done.")
 			except Exception as e:
+				logging.getLogger(__name__).exception("the summary was not made")
 				log("Error: %s" % str(e))
 			finally:
 				finish()

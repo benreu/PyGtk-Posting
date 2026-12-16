@@ -20,6 +20,9 @@ from gi.repository import Gtk, GLib
 from db_connection import DB
 from constants import ui_directory
 import user_manual
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/accounts_configuration.ui"
 
@@ -218,6 +221,7 @@ class GUI():
 								(name, acc_type, number, self.parent_number))
 		except Exception as e:
 			DB.rollback()
+			log.exception("the account was not added")
 			self.show_message(str(e))
 			return
 		DB.commit()

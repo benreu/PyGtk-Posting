@@ -35,8 +35,10 @@ next time it opens.'''
 
 from gi.repository import Gtk, GLib
 import cups
-import atexit, os, shutil, subprocess, tempfile, traceback
+import atexit, logging, os, shutil, subprocess, tempfile
 import faxing
+
+log = logging.getLogger(__name__)
 
 POLL_SECONDS = 2
 HELD = 4 # IPP job-state pending-held
@@ -173,7 +175,7 @@ class Watcher:
 				except Exception:
 					# raised out of a timeout callback it would remove the
 					# timeout, and every later print would go uncollected
-					traceback.print_exc()
+					log.exception("job %s was not collected", job_id)
 		return True
 
 	def add_job (self, conn, job_id, printer_uri):
@@ -181,7 +183,7 @@ class Watcher:
 			path, title = fetch_pdf(conn, job_id, printer_uri, self.directory)
 			pages = faxing.page_count(path)
 		except Exception as e:
-			traceback.print_exc()
+			log.exception("job %s could not be read", job_id)
 			faxing.show_message(self.gui.window if self.gui else None,
 								Gtk.MessageType.ERROR,
 								"Print job %s-%s, printed to the fax, could not "

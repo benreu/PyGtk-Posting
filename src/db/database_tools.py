@@ -18,16 +18,18 @@
 import gi
 gi.require_version('Vte', '2.91')
 from gi.repository import Gtk, GLib, Vte
-import subprocess, psycopg2, re, os, threading
+import psycopg2, re, os, threading
 from subprocess import Popen, PIPE
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 import db_connection
 from db_connection import DB
 from constants import ui_directory, sql_dir
 import user_manual
-from constants import log_file as LOG_FILE
 from sqlite_utils import get_apsw_connection
 import credentials
+import logging
+
+log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/db/database_tools.ui"
 
@@ -171,8 +173,7 @@ class GUI:
 		if row == None:
 			return
 		row_id = model[row][0]
-		subprocess.Popen(["./src/main.py", 
-							"database %s" % row_id, str(LOG_FILE)])
+		db_connection.open_another(row_id)
 
 	def connections_button_release_event (self, treeview, event):
 		if event.button != 3:
@@ -214,7 +215,7 @@ class GUI:
 					missing = None
 				psycopg2.connect(**params).close()
 			except psycopg2.OperationalError as e:
-				print(e)
+				log.warning("%s", e)
 				if db_connection.password_refused(e):
 					GLib.idle_add(self.ask_backup_password, row_id, params,
 									missing or str(e))
@@ -223,7 +224,7 @@ class GUI:
 				return
 			except Exception as e:
 				# whatever it was, the button must come back
-				print(e)
+				log.exception("the backup was not started")
 				GLib.idle_add(self.backup_not_started, str(e))
 				return
 			if typed:
@@ -233,7 +234,7 @@ class GUI:
 															params['port']),
 								params['user'], typed)
 				except credentials.CredentialError as e:
-					print(e) # asked for again next time
+					log.warning("%s", e) # asked for again next time
 			GLib.idle_add(self.start_connection_backup, params)
 		threading.Thread(target = work, daemon = True).start()
 
@@ -292,7 +293,7 @@ class GUI:
 				message = ("Connection saved. Its password is in this "
 							"computer's login keyring.")
 			except credentials.CredentialError as e:
-				print(e)
+				log.warning("%s", e)
 				message = ("Connection saved. The login keyring would not take "
 							"the password, so Posting will ask for it when it "
 							"connects.")
@@ -330,7 +331,7 @@ class GUI:
 				credentials.clear_password('postgres',
 								credentials.postgres_host(host, port), user)
 			except credentials.CredentialError as e:
-				print(e)
+				log.warning("%s", e)
 		threading.Thread(target = work, daemon = True).start()
 
 	def create_new_database_clicked (self, button):
@@ -354,7 +355,6 @@ class GUI:
 		password = self.builder.get_object('password_entry').get_text()
 		db_name = self.builder.get_object("new_database_entry").get_text()
 		if db_name == "":
-			print ("No database name!")
 			self.status_update("No database name!")
 			return
 		pysql = psycopg2.connect(   database= "postgres",
@@ -367,9 +367,11 @@ class GUI:
 		try:
 			self.cursor.execute("""CREATE DATABASE "%s";""" % db_name)
 		except Exception as e:
-			print (e)
-			if (e.pgcode == "42P04"):
+			log.warning("%s was not created: %s", db_name, e)
+			if getattr(e, 'pgcode', None) == "42P04":
 				self.status_update("Database already exists!")
+			else:
+				self.status_update(str(e).strip())
 			return
 		while Gtk.events_pending():
 			Gtk.main_iteration()
@@ -502,7 +504,7 @@ class GUI:
 										password = test_password, 
 										port = test_port)
 		except Exception as e:
-			print (e)
+			log.warning("%s", e)
 			self.message_error()
 			self.builder.get_object("textbuffer1").set_text(str(e))
 			self.builder.get_object("grid2").set_sensitive(False)

@@ -15,7 +15,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-import os, shutil
+import logging, os, shutil
+
+log = logging.getLogger(__name__)
 
 # the release number. create_deb.py stamps it into the debian control file
 # and the about dialog shows it, so this is the only place it is written
@@ -65,12 +67,12 @@ def set_directories():
         template_dir = os.path.join(home, ".config/posting/templates")
         if not os.path.exists(template_dir):  #copy templates
             shutil.copytree(template_orig, template_dir)
-            print("copied *.odt templates to %s" % template_dir)
+            log.info("copied *.odt templates to %s", template_dir)
         modules_orig = os.path.relpath("/usr/lib/python3/dist-packages/pygtk_posting/modules/")
         modules_dir = os.path.join(home, ".config/posting/modules/")
         if not os.path.exists(modules_dir):  #copy modules
             shutil.copytree(modules_orig, modules_dir)
-            print("copied *.py modules to %s" % modules_dir)
+            log.info("copied *.py modules to %s", modules_dir)
         sql_dir = os.path.realpath("/usr/lib/python3/dist-packages/pygtk_posting/db/")
         installed = True
     else:  # use local files
