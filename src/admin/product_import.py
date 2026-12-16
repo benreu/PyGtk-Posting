@@ -172,13 +172,17 @@ class ProductsImportGUI(Gtk.Builder):
 		it back when it answers an event, so events wait until this is
 		committed: running them after each product to draw the progress bar
 		could lose the ones before it, and the import still went on to the end
-		as if nothing had happened.'''
+		as if nothing had happened. show_progress draws it without them.'''
 		revenue_account = self.get_object('revenue_combo').get_active_id()
 		expense_account = self.get_object('expense_combo').get_active_id()
 		tax_rate_id = self.get_object('tax_rate_combo').get_active_id()
+		store = self.get_object('product_import_store')
+		total = len(store)
+		percent = 0
+		self.show_progress (0.0) # from an import that failed before
 		c = DB.cursor()
 		try:
-			for row in self.get_object('product_import_store'):
+			for count, row in enumerate(store, 1):
 				columns = ["name", "ext_name", "description", "cost", "weight",
 							"tare", "sellable", "purchasable", "manufactured",
 							"job", "stock", "revenue_account",
@@ -194,17 +198,34 @@ class ProductsImportGUI(Gtk.Builder):
 							"(SELECT id FROM units WHERE standard = True))" %
 							(", ".join(columns), ", ".join(["%s"] * len(values))),
 							values)
+				if count * 100 // total > percent: # drawing takes time as well
+					percent = count * 100 // total
+					self.show_progress (count / total)
 			DB.commit()
 		except IntegrityError as e:
 			# before the message, which lets other windows run
 			DB.rollback()
 			log.warning("products not imported: %s", e)
+			self.show_progress (0.0)
 			self.show_message (str(e))
 			return False
 		finally:
 			c.close()
-		self.get_object('progressbar1').set_fraction(1.0)
 		return True
+
+	def show_progress (self, fraction):
+		'''Move the progress bar and draw it at once. Only this window is drawn
+		and no event is handled, so nothing can touch the transaction. GTK has
+		deprecated process_updates in favor of the main loop, which is exactly
+		what may not run here; GTK 4 does not have it.'''
+		progressbar = self.get_object('progressbar1')
+		progressbar.set_fraction(fraction)
+		if not self.window.get_mapped():
+			return
+		self.window.check_resize() # the bar gets its new length
+		progressbar.queue_draw()
+		self.window.get_window().process_updates(True)
+		self.window.get_display().flush()
 
 	def show_message (self, error):
 		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,

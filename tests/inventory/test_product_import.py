@@ -82,6 +82,30 @@ class ProductImportTest (DBTestCase):
 		self.assertIn('IMP-2', self.message.call_args[0][0])
 		self.assertEqual(self.imported(), [])
 
+	def test_the_bar_moves_and_nothing_else_runs (self):
+		self.another_window()
+		shown = []
+		with mock.patch.object(self.gui, 'show_progress', side_effect =
+								lambda fraction: shown.append(round(fraction, 2))):
+			self.gui.import_with_barcodes()
+		self.assertEqual(shown, [0.0, 0.33, 0.67, 1.0])
+		self.assertEqual(self.ran, [])
+
+	def test_a_long_list_is_drawn_once_for_each_percent (self):
+		for number in range(400):
+			self.store.append(['Import test %d' % number, '', '', '', 1, 0, 0,
+								True, True, False, False, True])
+		with mock.patch.object(self.gui, 'show_progress') as show:
+			self.gui.import_with_generated_barcodes()
+		self.assertEqual(show.call_count, 101) # and the 0 it starts at
+
+	def test_the_bar_goes_back_when_nothing_was_imported (self):
+		self.cursor.execute("UPDATE products SET barcode = 'IMP-2' WHERE id = "
+							"(SELECT min(id) FROM products)")
+		self.DB.commit()
+		self.gui.import_with_barcodes()
+		self.assertEqual(self.gui.get_object('progressbar1').get_fraction(), 0)
+
 	def click (self):
 		button = Gtk.Button(sensitive = True)
 		self.gui.import_clicked(button)
