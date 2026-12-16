@@ -45,6 +45,8 @@
   makes. <gui>Barcode tool</gui> can put letters in front of every imported
   barcode with <gui>Prepend</gui>, or <gui>Just generate the barcodes when
   importing</gui>.</p>
+  <p>Either every product in the list is imported or none is. If a barcode is
+  already taken, a message says which one and nothing is imported.</p>
   </section>
 
 </page>

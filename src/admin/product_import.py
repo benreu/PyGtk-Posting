@@ -155,86 +155,48 @@ class ProductsImportGUI(Gtk.Builder):
 			self.import_with_barcodes ()
 
 	def import_with_generated_barcodes (self):
-		revenue_account = self.get_object('revenue_combo').get_active_id()
-		expense_account = self.get_object('expense_combo').get_active_id()
-		tax_rate_id = self.get_object('tax_rate_combo').get_active_id()
-		progressbar = self.get_object('progressbar1')
-		model = self.get_object('product_import_store')
-		c = DB.cursor()
-		total = len(model)
-		for row_count, row in enumerate(model):
-			c.execute ("INSERT INTO products ("
-												"name, "
-												"ext_name, "
-												"description, "
-												"cost, "
-												"weight, "
-												"tare, "
-												"sellable, "
-												"purchasable, "
-												"manufactured, "
-												"job, "
-												"stock,"
-												"revenue_account,"
-												"default_expense_account,"
-												"tax_rate_id, "
-												"unit)"
-						"VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,"
-						"(SELECT id FROM units WHERE standard = True))",
-						(product_name_rules.normalize(row[0]),
-						row[1],row[2],row[4],row[5],row[6],
-						row[7],row[8],row[9],row[10],row[11],
-						revenue_account, expense_account, tax_rate_id))
-			progressbar.set_fraction(float(row_count)/total)
-			while Gtk.events_pending():
-				Gtk.main_iteration()
-		c.close()
-		DB.commit()
+		self.import_products (False)
 
 	def import_with_barcodes (self):
+		self.import_products (True)
+
+	def import_products (self, with_barcodes):
+		'''Save every product in the list, or none of them. All windows share one
+		transaction, and any of them may roll it back when it answers an event,
+		so events wait until this is committed: running them after each product
+		to draw the progress bar could lose the ones before it, and the import
+		still went on to the end as if nothing had happened.'''
 		revenue_account = self.get_object('revenue_combo').get_active_id()
 		expense_account = self.get_object('expense_combo').get_active_id()
 		tax_rate_id = self.get_object('tax_rate_combo').get_active_id()
-		progressbar = self.get_object('progressbar1')
-		model = self.get_object('product_import_store')
 		c = DB.cursor()
-		total = len(model)
-		for row_count, row in enumerate(model):
-			try:
-				c.execute ("INSERT INTO products ("
-												"name, "
-												"ext_name, "
-												"description, "
-												"barcode, "
-												"cost, "
-												"weight, "
-												"tare, "
-												"sellable, "
-												"purchasable, "
-												"manufactured, "
-												"job, "
-												"stock,"
-												"revenue_account,"
-												"default_expense_account,"
-												"tax_rate_id, "
-												"unit)"
-						"VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,"
-						"(SELECT id FROM units WHERE standard = True))",
-						(product_name_rules.normalize(row[0]),
-						row[1],row[2],row[3],row[4],row[5],row[6],
-						row[7],row[8],row[9],row[10],row[11],
-						revenue_account, expense_account, tax_rate_id))
-				progressbar.set_fraction(float(row_count)/total)
-				while Gtk.events_pending():
-					Gtk.main_iteration()
-			except IntegrityError as e:
-				log.warning("products not imported: %s", e)
-				self.show_message (str(e))
-				c.close()
-				DB.rollback()
-				return
-		c.close()
-		DB.commit()
+		try:
+			for row in self.get_object('product_import_store'):
+				columns = ["name", "ext_name", "description", "cost", "weight",
+							"tare", "sellable", "purchasable", "manufactured",
+							"job", "stock", "revenue_account",
+							"default_expense_account", "tax_rate_id"]
+				values = [product_name_rules.normalize(row[0]), row[1], row[2],
+							row[4], row[5], row[6], row[7], row[8], row[9],
+							row[10], row[11], revenue_account,
+							expense_account, tax_rate_id]
+				if with_barcodes: # otherwise the database makes one
+					columns.append("barcode")
+					values.append(row[3])
+				c.execute("INSERT INTO products (%s, unit) VALUES (%s, "
+							"(SELECT id FROM units WHERE standard = True))" %
+							(", ".join(columns), ", ".join(["%s"] * len(values))),
+							values)
+			DB.commit()
+		except IntegrityError as e:
+			# before the message, which lets other windows run
+			DB.rollback()
+			log.warning("products not imported: %s", e)
+			self.show_message (str(e))
+			return
+		finally:
+			c.close()
+		self.get_object('progressbar1').set_fraction(1.0)
 
 	def show_message (self, error):
 		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,

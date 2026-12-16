@@ -251,11 +251,7 @@ class ListTest (ProductCostCase):
 		gui = product_import.ProductsImportGUI()
 		gui.get_object('product_import_store').append(['Cost import test', '', '',
 							'', 1234.56, 0, 0, True, True, False, False, True])
-		# the import lets other windows react between its insert and its commit,
-		# and one left over from another test can roll it back
-		with mock.patch.object(product_import, 'Gtk') as gtk:
-			gtk.events_pending.return_value = False
-			gui.import_with_generated_barcodes()
+		gui.import_with_generated_barcodes()
 		self.assertEqual(self.one("SELECT cost FROM products "
 								"WHERE name = 'Cost import test'"),
 							Decimal('1234.56'))
