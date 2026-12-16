@@ -22,4 +22,11 @@
   :</gui> and <gui>Total Sales :</gui> are below the list: what to report on
   your sales tax return.</p>
 
+  <p>An invoice counts by its invoice date, the one it was posted for, and not
+  by the day it was made. One made in February and posted for March is in
+  March.</p>
+
+  <note><p>This report used to go by the day an invoice was made. Run again for
+  a period filed back then, it can differ from that return.</p></note>
+
 </page>

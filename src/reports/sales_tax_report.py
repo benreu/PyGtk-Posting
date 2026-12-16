@@ -66,6 +66,8 @@ class SalesTaxReportGUI:
 			self.builder.get_object('label4').set_label('')
 			return
 		cursor = DB.cursor()
+		# the date on the invoice, not the day it was made: one made in a tax
+		# year already filed and posted after it would be on no return at all
 		cursor.execute("SELECT tax_rates.name, "
 							"SUM(i.tax)::money, "
 							"SUM(i.ext_price)::money "
@@ -74,8 +76,10 @@ class SalesTaxReportGUI:
 							"JOIN invoices ON invoices.id = i.invoice_id "
 							"WHERE (invoices.canceled, invoices.posted) "
 							"= (False, True) "
-							"AND date_created >= %s "
-							"AND date_created <= %s "
+							"AND COALESCE(invoices.dated_for, "
+								"invoices.date_created) >= %s "
+							"AND COALESCE(invoices.dated_for, "
+								"invoices.date_created) <= %s "
 							"GROUP BY tax_rates.name",
 							(self.start_datetime, self.end_datetime))
 		for row in cursor.fetchall():
@@ -87,8 +91,10 @@ class SalesTaxReportGUI:
 							"JOIN invoices ON invoices.id = i.invoice_id "
 							"WHERE (invoices.canceled, invoices.posted) "
 							"= (False, True) "
-							"AND date_created >= %s "
-							"AND date_created <= %s",
+							"AND COALESCE(invoices.dated_for, "
+								"invoices.date_created) >= %s "
+							"AND COALESCE(invoices.dated_for, "
+								"invoices.date_created) <= %s",
 							(self.start_datetime, self.end_datetime))
 		for row in cursor.fetchall():
 			self.builder.get_object('label6').set_label(row[0])
