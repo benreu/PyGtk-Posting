@@ -44,6 +44,8 @@ def create_draft_purchase_order (vendor_id):
 	return po_id
 
 class Deposit:
+	# every line passes date_inserted rather than leaving it to its default,
+	# see CustomerInvoicePayment
 	def __init__(self, date):
 		
 		self.date = date
@@ -56,19 +58,21 @@ class Deposit:
 	def cash (self, cash_deposit, cash_account):
 		c = DB.cursor()
 		c.execute("INSERT INTO gl_entries "
-					"(credit_account, amount, gl_transaction_id, source_type) "
-					"VALUES (%s, %s, %s, 'deposit_cash')", 
-					(cash_account, cash_deposit, self.transaction_id))
+					"(credit_account, amount, gl_transaction_id, "
+					"date_inserted, source_type) "
+					"VALUES (%s, %s, %s, %s, 'deposit_cash')", 
+					(cash_account, cash_deposit, self.transaction_id, self.date))
 		c.close()
 
 	def check (self, amount):
 		c = DB.cursor()
 		c.execute("INSERT INTO gl_entries "
-					"(credit_account, amount, gl_transaction_id, source_type) "
+					"(credit_account, amount, gl_transaction_id, "
+					"date_inserted, source_type) "
 					"VALUES ((SELECT account FROM gl_account_flow "
-					"WHERE function = 'check_payment'), %s, %s, "
+					"WHERE function = 'check_payment'), %s, %s, %s, "
 					"'deposit_check')", 
-					(amount, self.transaction_id))
+					(amount, self.transaction_id, self.date))
 		c.close()
 
 	def bank (self, amount, checking_account):
@@ -282,6 +286,8 @@ class ServiceProviderPayment :
 		c.close()
 
 class LoanPayment:
+	# every line passes date_inserted rather than leaving it to its default,
+	# see CustomerInvoicePayment
 	def __init__(self, date, total, contact_id):
 
 		self.total = total
@@ -297,9 +303,11 @@ class LoanPayment:
 	def credit_card (self, credit_card_account):
 		c = DB.cursor()
 		c.execute("INSERT INTO gl_entries "
-					"(credit_account, amount, gl_transaction_id) "
-					"VALUES (%s, %s, %s) RETURNING id", 
-					(credit_card_account, self.total, self.transaction_id))
+					"(credit_account, amount, gl_transaction_id, "
+					"date_inserted) "
+					"VALUES (%s, %s, %s, %s) RETURNING id", 
+					(credit_card_account, self.total, self.transaction_id,
+					self.date))
 		value = c.fetchone()[0]
 		c.close()
 		return value
@@ -319,9 +327,11 @@ class LoanPayment:
 	def cash (self, cash_account):
 		c = DB.cursor()
 		c.execute("INSERT INTO gl_entries "
-					"(credit_account, amount, gl_transaction_id) "
-					"VALUES (%s, %s, %s) RETURNING id", 
-					(cash_account, self.total, self.transaction_id))
+					"(credit_account, amount, gl_transaction_id, "
+					"date_inserted) "
+					"VALUES (%s, %s, %s, %s) RETURNING id", 
+					(cash_account, self.total, self.transaction_id,
+					self.date))
 		value = c.fetchone()[0]
 		c.close()
 		return value
@@ -341,9 +351,11 @@ class LoanPayment:
 	def principal (self, principal_account, amount):
 		c = DB.cursor()
 		c.execute("INSERT INTO gl_entries "
-					"(debit_account, amount, gl_transaction_id) "
-					"VALUES (%s, %s, %s) RETURNING id", 
-					(principal_account, amount, self.transaction_id))
+					"(debit_account, amount, gl_transaction_id, "
+					"date_inserted) "
+					"VALUES (%s, %s, %s, %s) RETURNING id", 
+					(principal_account, amount, self.transaction_id,
+					self.date))
 		value = c.fetchone()[0]
 		c.close()
 		return value
@@ -351,9 +363,11 @@ class LoanPayment:
 	def interest (self, expense_account, amount):
 		c = DB.cursor()
 		c.execute("INSERT INTO gl_entries "
-					"(debit_account, amount, gl_transaction_id) "
-					"VALUES (%s, %s, %s) RETURNING id", 
-					(expense_account, amount, self.transaction_id))
+					"(debit_account, amount, gl_transaction_id, "
+					"date_inserted) "
+					"VALUES (%s, %s, %s, %s) RETURNING id", 
+					(expense_account, amount, self.transaction_id,
+					self.date))
 		value = c.fetchone()[0]
 		c.close()
 		return value
@@ -367,12 +381,15 @@ class VendorPayment :
 		c.execute ("INSERT INTO gl_transactions (date_inserted) "
 					"VALUES (%s) RETURNING id", (date,))
 		self.transaction_id = c.fetchone()[0]
+		# date_inserted is passed rather than left to its default, see
+		# CustomerInvoicePayment
 		c.execute("INSERT INTO gl_entries (debit_account, amount, "
-					"gl_transaction_id, transaction_description, source_type) "
+					"gl_transaction_id, transaction_description, "
+					"date_inserted, source_type) "
 					"VALUES ((SELECT account FROM gl_account_flow "
 					"WHERE function = 'post_purchase_order'), "
-					"%s, %s, %s, 'vendor_payment')",
-					(total, self.transaction_id, description))
+					"%s, %s, %s, %s, 'vendor_payment')",
+					(total, self.transaction_id, description, date))
 		c.close()
 		
 	def credit_card (self, c_c_account_number, amount, date, vendor_name):
@@ -1336,6 +1353,7 @@ def credit_card_fee_reward(date, credit_card_account, gl_account, amount,
 	cursor.close()
 
 def bank_charge(bank_account, date, amount, description, account_number):
+	# date_inserted is passed rather than left to its default, see cancel_invoice
 	cursor = DB.cursor()
 	cursor.execute("WITH new_row AS "
 						"(INSERT INTO gl_transactions "
@@ -1343,23 +1361,25 @@ def bank_charge(bank_account, date, amount, description, account_number):
 				"INSERT INTO gl_entries "
 				"(credit_account, debit_account, amount, "
 				"transaction_description, fees_rewards, gl_transaction_id, "
-				"source_type) "
+				"date_inserted, source_type) "
 				"VALUES (%s, %s, %s, %s, True, "
-					"(SELECT id FROM new_row), 'bank_charge')", 
-				(date, bank_account, account_number, amount, description))
+					"(SELECT id FROM new_row), %s, 'bank_charge')", 
+				(date, bank_account, account_number, amount, description, date))
 	cursor.close()
 
 def post_voided_check (bank_account, date, cheque_number):
+	# date_inserted is passed rather than left to its default, see cancel_invoice
 	cursor = DB.cursor()
 	cursor.execute(	"WITH new_row AS "
 						"(INSERT INTO gl_transactions "
 						"(date_inserted) VALUES (%s) RETURNING id) "
 					"INSERT INTO gl_entries "
 					"(debit_account, credit_account, check_number, amount, "
-					"transaction_description, gl_transaction_id, source_type) "
+					"transaction_description, gl_transaction_id, "
+					"date_inserted, source_type) "
 					"VALUES (%s, %s, %s, 0.00, 'Voided check', "
-					"(SELECT id FROM new_row), 'voided_check')", 
-					(date, bank_account, bank_account, cheque_number))
+					"(SELECT id FROM new_row), %s, 'voided_check')", 
+					(date, bank_account, bank_account, cheque_number, date))
 	cursor.close()
 
 class DoubleEntryTransaction :
