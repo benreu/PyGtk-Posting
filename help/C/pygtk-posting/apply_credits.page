@@ -1,0 +1,87 @@
+<page xmlns="http://projectmallard.org/1.0/"
+      type="topic"
+      id="apply_credits">
+
+  <info>
+  <link type="guide" xref="customer"/>
+  <link type="seealso" xref="unpaid_invoices"/>
+  <link type="seealso" xref="customer_payment"/>
+  <link type="seealso" xref="credit_memo"/>
+  <desc>Mark invoices paid with money the customer paid before they were
+  posted.</desc>
+    <credit type="author">
+      <name>Reuben Rissler</name>
+      <email>pygtk.posting@gmail.com</email>
+    </credit>
+  </info>
+
+  <title>Apply credits</title>
+
+  <p>When a customer pays before their invoice is posted, the money goes on
+  their account, and the invoice posted later stays in <link
+  xref="unpaid_invoices"/>. <gui>Apply credits</gui> in that window lists the
+  customers with enough money on their account for at least one of their unpaid
+  invoices, and marks those invoices paid. The number on the button is how many
+  customers there are.</p>
+
+  <steps>
+    <item><p>Check <gui>Apply</gui> on an invoice, or on the customer to check
+    what Posting suggests for them. Nothing is checked until you do.</p></item>
+    <item><p>Look at <gui>Paid by</gui>. It names the payment or credit memo the
+    money comes out of, with its date and any comment. Beside the customer is
+    what is left of their credit.</p></item>
+    <item><p>Check the <gui>Date</gui>; see <link xref="#date"/>.</p></item>
+    <item><p>Click the button beside the date. It says how many invoices it
+    will mark paid.</p></item>
+  </steps>
+  <note style="important"><p>This cannot be undone. If you are not sure the
+  customer meant the money for that invoice, ask them first.</p></note>
+
+  <p>No payment is entered, and what the customer owes stays the same: their
+  balance and statements counted the money when it came in.</p>
+
+  <section id="suggested">
+  <title>What is suggested</title>
+  <p>An invoice for exactly what is left of one payment comes first, since that
+  is most likely what it was paid for. After that the oldest invoices are
+  checked, as long as the credit covers them. You can check others
+  instead.</p>
+  <p>An invoice is paid whole or not at all. One for <gui>More than the credit
+  left</gui> cannot be checked; uncheck another first, or wait until the
+  customer pays the rest. With <gui>Apply payment to oldest invoice first</gui>
+  checked, <link xref="customer_payment"/> then counts the credit as well.</p>
+  <p>The credit is all the customer's payments and posted credit memos, less
+  the invoices already paid. An invoice for 0.00 needs no credit, so it is
+  listed as well, with <gui>Nothing due</gui>.</p>
+  </section>
+
+  <section id="date">
+  <title>The date</title>
+  <p>The <gui>Date</gui> becomes the day the invoice was paid. With cash based
+  accounting, it is also the day its income, tax and cost of goods are put in
+  the books, so it decides which year they count in. It starts at today. For an
+  old invoice, ask your accountant before you choose a day in a year you have
+  already reported. All the invoices that are checked get the same date; to
+  give them different ones, mark them paid a few at a time.</p>
+  <p>With accrual based accounting the income was booked when the invoice was
+  posted, and nothing more is.</p>
+  </section>
+
+  <section id="discount">
+  <title>Discounts</title>
+  <p>An invoice is paid at its amount due as it stands. If the customer earned a
+  discount by paying early, give it first, with <link
+  xref="customer_payment#discount">Apply discount</link> in Customer
+  payment.</p>
+  </section>
+
+  <section id="missing">
+  <title>When nothing can be marked paid</title>
+  <p>The button says why: <gui>No customer has credit to apply</gui>, <gui>No
+  invoices selected</gui>, or what is wrong with the date. If somebody enters a
+  payment or pays one of the invoices at another computer in the meantime, the
+  list is read again and nothing is marked paid until you have looked at
+  it.</p>
+  </section>
+
+</page>

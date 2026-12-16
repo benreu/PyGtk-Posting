@@ -5,6 +5,7 @@
   <info>
   <link type="guide" xref="customer"/>
   <link type="seealso" xref="customer_payment"/>
+  <link type="seealso" xref="apply_credits"/>
   <link type="seealso" xref="invoice#posted"/>
   <desc>Every posted invoice not yet paid: view, reprint, fax, cancel or
   take payment.</desc>
@@ -37,8 +38,15 @@
     <p>Asks for the date of the cancellation, then cancels the invoice: it is
     taken out of the books on that date, its stock goes back, and its serial
     numbers are freed. This cannot be undone.</p></item>
+  </terms>
+  <p>Two buttons are for all of them:</p>
+  <terms>
     <item><title><gui>Chart</gui></title>
     <p>A pie chart of what each customer owes.</p></item>
+    <item><title><gui>Apply credits</gui></title>
+    <p>Marks invoices paid that the customer paid for before they were posted;
+    see <link xref="apply_credits"/>. A number on the button is how many
+    customers have credit that covers one.</p></item>
   </terms>
 
   <section id="right_click">

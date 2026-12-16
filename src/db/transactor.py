@@ -1039,6 +1039,41 @@ def resync_invoice_accounts (invoice_id):
 	post_invoice_accounts (date, invoice_id, total, gl_entries_id)
 	return total
 
+def pay_invoice_with_credit (invoice_id, payment_id, date):
+	'''mark an invoice paid with money the customer already had on account.
+	payment_id is the payment it came out of, or None for a credit memo. Returns
+	False, having written nothing, when the invoice is not there to be paid any
+	more. The caller commits.
+
+	The money was posted when it came in, so all that is left to post is what
+	cash basis books hold back until an invoice is paid'''
+	c = DB.cursor()
+	# the lock keeps another workstation from paying it until this is done
+	c.execute("SELECT total, amount_due, COALESCE(finance_charge, False), "
+					"gl_entries_id, (SELECT accrual_based FROM settings) "
+				"FROM invoices "
+				"WHERE (id, posted, paid, canceled) = (%s, True, False, False) "
+				"FOR UPDATE", (invoice_id,))
+	row = c.fetchone()
+	if row == None:
+		c.close()
+		return False
+	total, amount_due, finance_charge, gl_entries_id, accrual_based = row
+	# a finance charge posted its income when it was made, whatever the basis.
+	# Until the middle of 2023 the receivable was posted with the invoice and the
+	# rest when it was paid, so an old invoice can have that one line: handing it
+	# over finishes its transaction, where a new one would post it twice.
+	# And the total, not what is due: a discount is taken off it below
+	if not accrual_based and not finance_charge:
+		post_invoice_accounts (date, invoice_id, total, gl_entries_id)
+	if amount_due != total:
+		payment = CustomerInvoicePayment(date, amount_due)
+		payment.customer_discount (total - amount_due)
+	c.execute("UPDATE invoices SET (paid, payments_incoming_id, date_paid) = "
+				"(True, %s, %s) WHERE id = %s", (payment_id, date, invoice_id))
+	c.close()
+	return True
+
 def post_purchase_order (amount, po_id):
 	cursor = DB.cursor()
 	cursor.execute ("INSERT INTO gl_transactions (date_inserted) "

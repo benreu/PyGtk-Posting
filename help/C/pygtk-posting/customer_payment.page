@@ -5,6 +5,7 @@
   <info>
   <link type="guide" xref="customer"/>
   <link type="seealso" xref="unpaid_invoices"/>
+  <link type="seealso" xref="apply_credits"/>
   <link type="seealso" xref="customer_terms"/>
   <link type="seealso" xref="deposits"/>
   <link type="seealso" xref="card_payouts"/>
@@ -72,6 +73,12 @@
   <p>The button also says what is missing: <gui>No contact selected</gui>,
   <gui>No check number</gui>, or <gui>No deposit account selected</gui>.
   Posting a payment of 0.00 asks first, since it is usually a mistake.</p>
+  <p>Only invoices that are posted are listed. When the customer pays before
+  that, enter the payment without one. Once the invoice is posted, <link
+  xref="apply_credits"/> marks it paid with that money.</p>
+  <note style="warning"><p>With cash based accounting, an invoice posted before
+  the middle of 2023 can have its receivable in the books already. Paying it
+  here puts it in a second time.</p></note>
   </section>
 
   <section id="discount">
@@ -85,6 +92,8 @@
   <gui>Apply discount</gui>, then type what the invoice should come to. You
   can also type a lower <gui>Amount due</gui> straight into the list. Neither
   can raise an invoice above its total.</p>
+  <note style="warning"><p>With cash based accounting, paying a discounted
+  invoice here puts the books out of balance by the discount.</p></note>
   </section>
 
   <section id="cash_back">

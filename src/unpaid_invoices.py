@@ -21,6 +21,7 @@ import decimal, tempfile, os, shutil, psycopg2
 
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import apply_credits
 import open_file
 import user_manual
 from sqlite_utils import get_apsw_connection
@@ -29,6 +30,8 @@ import logging
 UI_FILE = ui_directory + "/unpaid_invoices.ui"
 
 class GUI (Gtk.Builder):
+	apply_credits_window = None
+
 	def __init__(self):
 
 		Gtk.Builder.__init__(self)
@@ -465,6 +468,9 @@ class GUI (Gtk.Builder):
 		self.get_object('AR_balance_label').set_label(unpaid)
 		l = '${:,.2f}'.format(unpaid_invoice_amount)
 		self.get_object('unpaid_invoices_label').set_label(l)
+		customers = len(apply_credits.customers_with_credit(c))
+		self.get_object('apply_credits_button').set_label('Apply credits (%s)'
+							% customers if customers else 'Apply credits')
 		c.close()
 		DB.rollback()
 
@@ -487,6 +493,13 @@ class GUI (Gtk.Builder):
 		customer_id = model[path][2]
 		import customer_payment
 		customer_payment.GUI(customer_id)
+
+	def apply_credits_clicked (self, button):
+		if self.apply_credits_window == None \
+							or not self.apply_credits_window.exists:
+			self.apply_credits_window = apply_credits.ApplyCreditsGUI()
+		else:
+			self.apply_credits_window.window.present()
 
 	def edit_invoice_clicked (self, button):
 		treeselection = self.get_object('treeview-selection')
