@@ -18,7 +18,9 @@
   received</gui></guiseq> lists customer payments. Choose the <gui>Fiscal</gui>
   year and the <gui>Customer</gui>, or check <gui>All fiscals</gui> and
   <gui>All customers</gui>. Each payment shows how it was paid and whether it
-  has been <gui>Deposited</gui>. The total is below the list.
+  has been <gui>Deposited</gui>. <gui>Transfer</gui> is money that went
+  straight to a bank account, and <gui>Credit card</gui> a card payment, which
+  the card processor pays out later. The total is below the list.
   <gui>Report hub</gui>, in the window menu, exports it; see <link
   xref="report_hub"/>.</p>
 

@@ -25,7 +25,7 @@ from constants import ui_directory
 import open_file
 import user_manual
 from accounts import expense_tree
-from payment_entry_panel import PaymentMethodEntry
+from payment_entry_panel import PaymentMethodEntry, CHECK, TRANSFER, CASH, CARD
 
 UI_FILE = ui_directory + "/customer_payment.ui"
 
@@ -167,7 +167,6 @@ class GUI:
 		return True# it's a hit!
 
 	def customer_combo_changed(self, widget):
-		self.check_amount_totals_validity ()
 		customer_id = widget.get_active_id()
 		if customer_id != None:
 			self.customer_id = customer_id
@@ -189,6 +188,7 @@ class GUI:
 		cursor.close()
 		self.populate_invoices()
 		DB.rollback()
+		self.check_amount_totals_validity ()
 
 	def populate_invoices (self):
 		self.update_invoice_amounts_due ()
@@ -315,7 +315,7 @@ class GUI:
 		payment_text = self.payment_method.get_payment_text()
 		self.payment = transactor.CustomerInvoicePayment(self.date, total)
 		cursor = DB.cursor()
-		if self.payment_method.payment_type_id == 0:
+		if self.payment_method.payment_type_id == CHECK:
 			cursor.execute("INSERT INTO payments_incoming "
 								"(check_payment, cash_payment, "
 								"credit_card_payment, payment_text , "
@@ -328,7 +328,7 @@ class GUI:
 								comments))
 			self.payment_id = cursor.fetchone()[0]
 			self.payment.bank_check (self.payment_id)
-		elif self.payment_method.payment_type_id == 1:
+		elif self.payment_method.payment_type_id in (TRANSFER, CARD):
 			cursor.execute("INSERT INTO payments_incoming "
 								"(check_payment, cash_payment, "
 								"credit_card_payment, payment_text , "
@@ -341,7 +341,7 @@ class GUI:
 			self.payment_id = cursor.fetchone()[0]
 			account_number = self.payment_method.get_credit_card_account_number()
 			self.payment.credit_card (self.payment_id, account_number)
-		elif self.payment_method.payment_type_id == 2:
+		elif self.payment_method.payment_type_id == CASH:
 			cursor.execute("INSERT INTO payments_incoming "
 								"(check_payment, cash_payment, "
 								"credit_card_payment, payment_text , "
@@ -527,12 +527,10 @@ class GUI:
 		if self.customer_id == None:
 			button.set_label("No contact selected")
 			return
-		if self.payment_method.check_number_missing():
-			button.set_label('No check number')
-			return # no check number
-		if self.payment_method.credit_card_account_missing():
-			button.set_label('No deposit account selected')
-			return # no credit card deposit account selected
+		why_not = self.payment_method.why_not()
+		if why_not != None:
+			button.set_label(why_not)
+			return
 		if self.discount_cash_back() != 0.00:
 			combobox = self.builder.get_object('combobox2')
 			tree_iter = combobox.get_active_iter()

@@ -31,6 +31,7 @@ INSERT INTO gl_accounts
 VALUES 
 	('Accounts Receivable', 1, 1100, 1000), 
 	('Checks to Deposit', 1, 1200, 1000), 
+	('Cards to Deposit', 1, 1250, 1000), 
 	('Checking Account', 1, 1300, 1000), 
 	('Cash Drawer', 1, 1400, 1000),
 	('COGS Account', 3, 3100, 3000 ),
@@ -116,7 +117,7 @@ INSERT INTO gl_account_flow
 	(function, account) 
 VALUES 
 	('check_payment', 1200), 
-	('credit_card_payment', 1300),  
+	('credit_card_payment', 1250),  
 	('cash_payment', 1400), 
 	('post_purchase_order', 5100), 
 	('sales_tax', 5210), 

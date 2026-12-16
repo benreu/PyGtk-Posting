@@ -335,8 +335,12 @@ class PaymentsReceivedGUI:
 					"= (False, False, False) WHERE id = %s; "
 					"UPDATE payments_incoming SET %s = True WHERE id = %s" %
 					(row_id, payment_column_id, row_id))
+		# asked rather than assumed: a card payment that went straight to the
+		# bank is a transfer
+		c.execute("SELECT payment_type(%s)", (row_id,))
+		self.payment_store[path][6] = c.fetchone()[0]
+		c.close()
 		DB.commit()
-		self.payment_store[path][6] = payment_type
 
 	def description_edited (self, cellrenderertext, path, description):
 		if description == self.payment_store[path][7]:

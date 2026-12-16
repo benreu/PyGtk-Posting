@@ -25,7 +25,7 @@ from money import typed_amount, split_evenly
 import gui_utils
 import user_manual
 from accounts import revenue_account, revenue_list
-from payment_entry_panel import PaymentMethodEntry
+from payment_entry_panel import PaymentMethodEntry, CHECK, TRANSFER, CASH, CARD
 
 UI_FILE = ui_directory + "//miscellaneous_revenue.ui"
 
@@ -131,12 +131,10 @@ class MiscellaneousRevenueGUI:
 		if total == Decimal('0.00'):
 			label.set_label('No revenue rows added')
 			return # row amount is 0.00
-		if self.payment_method.check_number_missing():
-			label.set_label('No check number')
-			return # no check number
-		if self.payment_method.credit_card_account_missing():
-			label.set_label('No deposit account selected')
-			return # no credit card deposit account selected
+		why_not = self.payment_method.why_not()
+		if why_not != None:
+			label.set_label(why_not)
+			return
 		value = self.builder.get_object('spinbutton1').get_text()
 		if Decimal(value) != total:
 			label.set_label('Amount does not match total')
@@ -186,7 +184,7 @@ class MiscellaneousRevenueGUI:
 		payment_text = self.payment_method.get_payment_text()
 		cursor = DB.cursor()
 		transaction = MiscRevenueTransaction(self.date)
-		if self.payment_method.payment_type_id == 0:
+		if self.payment_method.payment_type_id == CHECK:
 			cursor.execute("INSERT INTO payments_incoming "
 							"(check_payment, payment_text, "
 							"customer_id, amount, "
@@ -197,7 +195,7 @@ class MiscellaneousRevenueGUI:
 							total, self.date, comments))
 			payment_id = cursor.fetchone()[0]
 			transaction.post_misc_check_payment(total, payment_id)
-		elif self.payment_method.payment_type_id == 1:
+		elif self.payment_method.payment_type_id in (TRANSFER, CARD):
 			cursor.execute("INSERT INTO payments_incoming "
 							"(credit_card_payment, payment_text, "
 							"customer_id, amount, date_inserted, "
@@ -209,7 +207,7 @@ class MiscellaneousRevenueGUI:
 			payment_id = cursor.fetchone()[0]
 			account_number = self.payment_method.get_credit_card_account_number()
 			transaction.post_misc_credit_card_payment(total, payment_id, account_number)
-		elif self.payment_method.payment_type_id == 2:
+		elif self.payment_method.payment_type_id == CASH:
 			cursor.execute("INSERT INTO payments_incoming "
 							"(cash_payment, payment_text, "
 							"customer_id, amount, date_inserted, "

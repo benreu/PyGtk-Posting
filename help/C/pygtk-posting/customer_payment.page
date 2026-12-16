@@ -25,8 +25,8 @@
     <item><p>Choose the customer in <gui>Contact</gui>. Their unpaid
     invoices are listed, oldest first.</p></item>
     <item><p>Choose how they paid: type the <gui>Check number</gui>, choose
-    the account under <gui>Transfer to</gui> for a card or bank transfer, or
-    choose <gui>Cash</gui>.</p></item>
+    <gui>Card</gui>, choose the account under <gui>Transfer to</gui> for money
+    that went straight to the bank, or choose <gui>Cash</gui>.</p></item>
     <item><p>Check the <gui>Date</gui> and type the <gui>Payment
     amount</gui>. Add a <gui>Comment</gui> if you like.</p></item>
     <item><p>Choose which invoices it pays, as below, and click <gui>Post
@@ -34,6 +34,27 @@
   </steps>
   <p>A check or cash payment waits in <link xref="deposits"/> until it is
   taken to the bank.</p>
+
+  <section id="card">
+  <title>Card payments</title>
+  <p>Posting does not charge the card. Do that first, on your card
+  processor's terminal, app or payment page, then choose <gui>Card</gui> here
+  and enter the full amount the customer paid. The processor's fee comes off
+  later, when the money is paid out to your bank. Until then the payment waits
+  in an account of its own, not in the bank.</p>
+  <p>You can type the receipt number or the card's last four digits beside
+  <gui>Card</gui>, to find the payment by later. Never type the card number
+  anywhere in Posting. If you type one there, the button reads <gui>Do not
+  enter a card number</gui> and the payment cannot be posted.</p>
+  </section>
+
+  <section id="refund">
+  <title>Refunds</title>
+  <p>To pay a customer back, type the <gui>Payment amount</gui> below zero,
+  for instance -40.00, and choose how you paid it. The customer's balance goes
+  up by that much, so when goods came back, post their
+  <link xref="credit_memo"/> as well, and the two cancel out.</p>
+  </section>
 
   <section id="which_invoices">
   <title>Which invoices are paid</title>

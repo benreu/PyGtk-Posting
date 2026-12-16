@@ -1393,7 +1393,7 @@ BEGIN
 				'bank_charge', 'voided_check', 'journal_entry',
 				'bank_to_credit_card_transfer', 'credit_card_fee_reward',
 				'deposit_cash', 'deposit_check', 'vendor_payment',
-				'misc_revenue'));
+				'misc_revenue', 'card_payout', 'card_payout_fee'));
 	ALTER TABLE public.gl_entries
 		DROP CONSTRAINT IF EXISTS gl_entries_source_id_needs_type;
 	ALTER TABLE public.gl_entries
@@ -1841,3 +1841,76 @@ $BODY$
     RETURN; 
     END ;
 $BODY$ 
+
+--0.7.45 CREATE FUNCTION public.payment_type
+/* A card payment waits in a holding account until the processor pays it out,
+   less its fee, and the Card payouts window moves it on to the bank. "Transfer
+   to" in the payment windows sets the same credit_card_payment flag and goes
+   straight to the bank, so the account the payment was posted to is what tells
+   the two apart: one that takes deposits means a transfer.
+
+   The two source types Card payouts posts are in the list in 0.7.33, not here:
+   this file runs again from the top on every upgrade, and the shorter list
+   would refuse the rows already posted. */
+CREATE OR REPLACE FUNCTION public.payment_type(payments_incoming_id bigint) RETURNS character varying
+	LANGUAGE plpgsql
+	AS
+$BODY$
+	DECLARE table_record payments_incoming%ROWTYPE;
+	BEGIN SELECT * FROM payments_incoming WHERE id = payments_incoming_id INTO table_record;
+	IF table_record.check_payment = True THEN
+		RETURN 'Check'::varchar;
+	ELSEIF table_record.cash_payment = True THEN
+		RETURN 'Cash'::varchar;
+	ELSEIF table_record.credit_card_payment = True THEN
+		IF EXISTS (SELECT 1 FROM gl_entries AS ge
+					JOIN gl_accounts AS a ON a.number = ge.debit_account
+					WHERE ge.id = table_record.gl_entries_id AND a.deposits) THEN
+			RETURN 'Transfer'::varchar;
+		END IF;
+		RETURN 'Credit card'::varchar;
+	ELSE RETURN ''::varchar;
+	END IF;
+	END;
+$BODY$;
+CREATE OR REPLACE FUNCTION public.payment_info(payments_incoming_id bigint) RETURNS character varying
+	LANGUAGE sql
+	AS
+$BODY$
+	SELECT btrim(payment_type(id) || ' ' || payment_text)::varchar
+		FROM payments_incoming WHERE id = payments_incoming_id;
+$BODY$;
+
+/* Where card payments were set to go straight into the account deposits go to,
+   as a new database had it, there is nowhere for them to wait. They get an
+   account of their own beside Checks to Deposit. One that is already separate
+   is left as it is, and so is everything posted before. */
+DO $$
+DECLARE
+	holding bigint;
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM public.gl_account_flow AS f
+					JOIN public.gl_accounts AS a ON a.number = f.account
+					WHERE f.function = 'credit_card_payment' AND a.deposits)
+		THEN RETURN;
+	END IF;
+	SELECT number INTO holding FROM public.gl_accounts
+		WHERE name = 'Cards to Deposit' AND NOT deposits AND NOT is_parent
+		ORDER BY number LIMIT 1;
+	IF holding IS NULL THEN
+		INSERT INTO public.gl_accounts (name, type, number, parent_number)
+			SELECT 'Cards to Deposit', checks.type,
+					(SELECT min(n) FROM generate_series(checks.number + 1,
+													checks.number + 1000) AS n
+						WHERE NOT EXISTS (SELECT 1 FROM public.gl_accounts
+											WHERE number = n)),
+					checks.parent_number
+				FROM public.gl_account_flow AS f
+				JOIN public.gl_accounts AS checks ON checks.number = f.account
+				WHERE f.function = 'check_payment'
+			RETURNING number INTO holding;
+	END IF;
+	UPDATE public.gl_account_flow SET account = holding
+		WHERE function = 'credit_card_payment' AND holding IS NOT NULL;
+END
+$$;
