@@ -65,12 +65,13 @@ class PostingDatesTest (DBTestCase):
 		self.assert_dated(6)
 
 	def test_vendor_payment (self):
-		payment = transactor.VendorPayment(LAST_WEEK, TOTAL, 'Test vendor')
-		payment.cash(CASH)
-		payment.credit_card(CARD, TOTAL, LAST_WEEK, 'Test vendor')
-		payment.check(BANK, 5150, 'Test vendor')
-		payment.debit(BANK, 'Test transfer')
-		self.assert_dated(5)
+		def payment ():
+			return transactor.VendorPayment(LAST_WEEK, TOTAL, 'Test vendor')
+		payment().cash(CASH)
+		payment().credit_card(CARD, TOTAL, LAST_WEEK, 'Test vendor')
+		payment().check(BANK, 5150, 'Test vendor')
+		payment().debit(BANK, 'Test transfer')
+		self.assert_dated(6) # cash and card have a line for each side
 
 	def test_bank_charge (self):
 		transactor.bank_charge(BANK, LAST_WEEK, TOTAL, 'Test fee', EXPENSE)

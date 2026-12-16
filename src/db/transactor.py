@@ -489,8 +489,9 @@ class VendorPayment :
 					"date_inserted, source_type) "
 					"VALUES ((SELECT account FROM gl_account_flow "
 					"WHERE function = 'post_purchase_order'), "
-					"%s, %s, %s, %s, 'vendor_payment')",
+					"%s, %s, %s, %s, 'vendor_payment') RETURNING id",
 					(total, self.transaction_id, description, date))
+		self.payable_id = c.fetchone()[0]
 		c.close()
 		
 	def credit_card (self, c_c_account_number, amount, date, vendor_name):
@@ -519,35 +520,24 @@ class VendorPayment :
 		return row_id
 
 	def check (self, checking_account_number, check_number, customer_name):
-		c = DB.cursor()
-		c.execute("INSERT INTO gl_entries "
-					"(credit_account, debit_account, amount, date_inserted, "
-					"check_number, "
-					"transaction_description, gl_transaction_id, source_type) "
-					"VALUES (%s, (SELECT account FROM gl_account_flow "
-								"WHERE function = 'post_purchase_order'), "
-					"%s, %s, %s, %s, %s, 'vendor_payment') "
-					"RETURNING id", 
-					(checking_account_number, self.total, self.date,
-					check_number, customer_name, self.transaction_id))
-		row_id = c.fetchone()[0]
-		c.close()
-		return row_id
+		return self.paid_from_bank (checking_account_number, check_number,
+									customer_name)
 
 	def debit (self, checking_account, transaction_number):
+		return self.paid_from_bank (checking_account, None, transaction_number)
+
+	def paid_from_bank (self, bank_account, check_number, description):
+		'''puts the bank on the line that took the bill off Accounts Payable.
+		From June 2020 to December 2026 this added a line of its own, with
+		Accounts Payable on it again, and every bill paid by check or debit came
+		off twice'''
 		c = DB.cursor()
-		c.execute("INSERT INTO gl_entries "
-					"(credit_account, debit_account, amount, date_inserted, "
-					"transaction_description, gl_transaction_id, source_type) "
-					"VALUES (%s, " 
-						"(SELECT account FROM gl_account_flow "
-						"WHERE function = 'post_purchase_order'), "
-					"%s, %s, %s, %s, 'vendor_payment') RETURNING id", 
-					(checking_account, self.total, self.date, 
-					transaction_number, self.transaction_id))
-		row_id = c.fetchone()[0]
+		c.execute("UPDATE gl_entries SET "
+					"(credit_account, check_number, transaction_description) = "
+					"(%s, %s, %s) WHERE id = %s",
+					(bank_account, check_number, description, self.payable_id))
 		c.close()
-		return row_id
+		return self.payable_id
 
 def cancel_invoice (datetime, invoice_id):
 	c = DB.cursor()
@@ -1087,6 +1077,14 @@ def pay_invoice_with_credit (invoice_id, payment_id, date):
 
 def post_purchase_order (amount, po_id):
 	cursor = DB.cursor()
+	# an order saved again, from a second window say, keeps its one line. A new
+	# one would leave the first in Accounts Payable with nothing pointing at it
+	cursor.execute ("UPDATE gl_entries SET amount = %s WHERE id = "
+						"(SELECT gl_entries_id FROM purchase_orders "
+						"WHERE id = %s)", (amount, po_id))
+	if cursor.rowcount == 1:
+		cursor.close()
+		return
 	cursor.execute ("INSERT INTO gl_transactions (date_inserted) "
 							"VALUES (CURRENT_DATE) RETURNING id")
 	transaction_id = cursor.fetchone()[0]

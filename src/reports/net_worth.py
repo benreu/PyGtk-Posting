@@ -44,7 +44,8 @@ class NetWorthGUI(Gtk.Builder):
 	def populate_net_worth (self):
 		'''liabilities come out of balance_tree as what is owed, so they come off,
 		and an account below zero - a bill paid twice, a card in credit - comes off
-		them'''
+		them. Equities are listed but not added: an opening balance has its other
+		side in an asset or a liability, which is counted already'''
 		totals = {1: Decimal(), 5: Decimal(), 2: Decimal()}
 		accounts = ledger.balance_tree(*ledger.ALWAYS)
 		for type_ in totals: # assets first, then liabilities and equities
@@ -52,7 +53,7 @@ class NetWorthGUI(Gtk.Builder):
 				if account.type == type_:
 					self.append_account(None, '', account)
 					totals[type_] += account.amount
-		net_worth = totals[1] - totals[5] + totals[2]
+		net_worth = totals[1] - totals[5]
 		self.get_object("income_amount_label").set_label(str(net_worth))
 		DB.rollback()
 

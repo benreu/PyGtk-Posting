@@ -309,6 +309,22 @@ class ReportsTest(YearsTestCase):
 		self.assertEqual(accounts['Test card'], Decimal('-25.00'))
 		self.assertEqual(after - before, Decimal('100.00'))
 
+	def test_net_worth_counts_an_opening_balance_once(self):
+		from reports import net_worth
+		def read ():
+			self.DB.commit()
+			gui = net_worth.NetWorthGUI()
+			return (Decimal(gui.get_object('income_amount_label').get_label()),
+					self.amounts(gui.account_treestore, 0, 1, 2))
+		equity = self.new_account('Test opening balances', 2)
+		before, accounts = read()
+		self.entry(MARCH, Decimal('100.00'), debit = equity,
+					credit = self.card)
+		after, accounts = read()
+		self.assertEqual(accounts['Test card'], Decimal('100.00'))
+		self.assertEqual(accounts['Test opening balances'], Decimal('-100.00'))
+		self.assertEqual(after - before, Decimal('-100.00'))
+
 	def test_profit_and_loss_takes_off_what_came_back(self):
 		from reports import profit_loss_report
 		parent = self.new_account('Test household', 3)
