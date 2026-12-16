@@ -132,7 +132,7 @@ class Setup():
 		result = p.print_dialog()
 		if result == Gtk.PrintOperationResult.APPLY:
 			cursor.execute("UPDATE statements SET print_date = "
-								"CURRENT_DATE WHERE id = %s", 
+								"now() WHERE id = %s", 
 								(self.statement_id,))
 		with open(document,'rb') as f:
 			data = f.read()

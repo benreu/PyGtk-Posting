@@ -17,7 +17,6 @@
 
 from gi.repository import Gtk, GLib
 from dateutils import DateTimeCalendar
-from datetime import datetime
 from multiprocessing import Queue, Process
 from queue import Empty
 import sane, psycopg2
@@ -123,7 +122,7 @@ class EmployeeInfoGUI(Gtk.Builder):
 								"wage, "
 								"payments_per_year, "
 								"married, "
-								"format_date(last_updated), "
+								"format_date(last_updated::date), "
 								"state_withholding_exempt, "
 								"state_credits, "
 								"state_extra_withholding, "
@@ -174,7 +173,7 @@ class EmployeeInfoGUI(Gtk.Builder):
 		self.state_withholding_store.clear()
 		self.federal_withholding_store.clear()
 		cursor = DB.cursor()
-		cursor.execute("SELECT id, format_date(date_inserted) "
+		cursor.execute("SELECT id, format_date(date_inserted::date) "
 							"FROM payroll.emp_pdf_archive "
 							"WHERE employee_id = %s "
 							"AND s_s_medicare_exemption_pdf IS NOT NULL "
@@ -182,7 +181,7 @@ class EmployeeInfoGUI(Gtk.Builder):
 							(self.employee_id,))
 		for row in cursor.fetchall():
 			self.s_s_medicare_store.append(row)
-		cursor.execute("SELECT id, format_date(date_inserted) "
+		cursor.execute("SELECT id, format_date(date_inserted::date) "
 							"FROM payroll.emp_pdf_archive "
 							"WHERE employee_id = %s "
 							"AND state_withholding_pdf IS NOT NULL "
@@ -190,7 +189,7 @@ class EmployeeInfoGUI(Gtk.Builder):
 							(self.employee_id,))
 		for row in cursor.fetchall():
 			self.state_withholding_store.append(row)
-		cursor.execute("SELECT id, format_date(date_inserted) "
+		cursor.execute("SELECT id, format_date(date_inserted::date) "
 							"FROM payroll.emp_pdf_archive "
 							"WHERE employee_id = %s "
 							"AND fed_withholding_pdf IS NOT NULL "
@@ -324,8 +323,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 							(self.employee_id,))
 		cursor.execute("INSERT INTO payroll.emp_pdf_archive "
 						"( " + column + ", employee_id, date_inserted) "
-						"VALUES (%s, %s, %s)",
-						(binary, self.employee_id, datetime.today()))
+						"VALUES (%s, %s, now())",
+						(binary, self.employee_id))
 		cursor.close()
 		DB.commit()
 		self.populate_exemption_forms ()

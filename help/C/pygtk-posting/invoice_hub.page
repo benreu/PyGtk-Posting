@@ -22,7 +22,9 @@
   <terms>
     <item><title><gui>Metadata</gui></title>
     <p>Its dates (created, invoice date, printed and paid), its customer,
-    type, totals and comments.</p>
+    type, totals and comments. Rest the pointer on <gui>Date printed</gui> for
+    the time. It says noon for an invoice printed before PyGtk Posting kept
+    the time.</p>
     <p>Under <gui>Difference between</gui>, choose two of its dates, or two of
     its amounts, and click <gui>Calculate</gui> to see the difference: for
     instance how many days passed between printing and payment.</p></item>

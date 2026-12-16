@@ -157,7 +157,7 @@ class Setup():
 		if result == Gtk.PrintOperationResult.APPLY:
 			cursor = DB.cursor()
 			cursor.execute("UPDATE purchase_orders SET date_printed = "
-								"CURRENT_DATE WHERE id = %s",
+								"now() WHERE id = %s",
 								(self.purchase_order_id,))
 			cursor.close()
 		return result
@@ -170,7 +170,7 @@ class Setup():
 		if result == Gtk.PrintOperationResult.APPLY:
 			cursor = DB.cursor()
 			cursor.execute("UPDATE purchase_orders SET date_printed = "
-								"CURRENT_DATE WHERE id = %s",
+								"now() WHERE id = %s",
 								(self.purchase_order_id,))
 			cursor.close()
 		return result

@@ -49,7 +49,7 @@ Every branch selects exactly eight expressions in this order:
 	description
 	contact
 
-The amount and both dates are taken from gl_entries once, in the outer select,
+The amount and the dates are taken from gl_entries once, in the outer select,
 so a branch never repeats them and cannot disagree with the ledger about what
 was posted. The window used to show poli.price, ii.price and it.price, which
 are unit prices, not the posted amount.
@@ -443,7 +443,8 @@ def build_query ():
 			"r.contact, ge.date_inserted::text, "
 			"format_date(ge.date_inserted), "
 			"COALESCE(r.source_id, 0), r.source_type, r.gl_entry_id, "
-			"COALESCE(r.aux_id, 0) "
+			"COALESCE(r.aux_id, 0), "
+			"ge.entered_at::text, format_timestamp(ge.entered_at) "
 		"FROM resolved AS r "
 		"JOIN gl_entries AS ge ON ge.id = r.gl_entry_id "
 		"UNION ALL "
@@ -452,7 +453,8 @@ def build_query ():
 			"COALESCE(ge.transaction_description, ''), "
 			"ge.amount::float, COALESCE(ct.name, ''), "
 			"ge.date_inserted::text, format_date(ge.date_inserted), "
-			"0, 'journal_entry', ge.id, 0 "
+			"0, 'journal_entry', ge.id, 0, "
+			"ge.entered_at::text, format_timestamp(ge.entered_at) "
 		"FROM gl_entries AS ge "
 		"JOIN wanted AS w ON w.id = ge.id "
 		"LEFT JOIN gl_transactions AS gt ON gt.id = ge.gl_transaction_id "

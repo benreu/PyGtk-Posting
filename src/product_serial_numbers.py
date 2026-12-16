@@ -189,7 +189,7 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 								"COALESCE(format_date(i.dated_for), ''), "
 								"COALESCE(poli.purchase_order_id::text, ''), "
 								"COALESCE(po.date_printed::text, ''), "
-								"COALESCE(format_date(po.date_printed), ''), "
+								"COALESCE(format_date(po.date_printed::date), ''), "
 								"COALESCE(pav.version_name, ''), "
 								"COALESCE(STRING_AGG(DISTINCT c.name, ', '), '') "
 							"FROM serial_numbers AS sn "

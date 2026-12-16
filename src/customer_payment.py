@@ -89,10 +89,11 @@ class GUI:
 		invoice_combo = self.builder.get_object('comboboxtext1')
 		invoice_id = invoice_combo.get_active_id()
 		cursor = DB.cursor()
-		cursor.execute("SELECT * FROM invoices WHERE id = %s",
+		# by name: a column is not in the same place in every database
+		cursor.execute("SELECT name, pdf_data FROM invoices WHERE id = %s",
 														(invoice_id,))
-		for cell in cursor.fetchall():
-			open_file.view_bytes(self.window, cell[1] + ".pdf", cell[14])
+		for name, pdf_data in cursor.fetchall():
+			open_file.view_bytes(self.window, name + ".pdf", pdf_data)
 		cursor.close()
 		DB.rollback()
 

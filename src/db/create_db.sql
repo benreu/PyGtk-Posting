@@ -62,8 +62,8 @@ CREATE TABLE public.shipping_carriers (
     name character varying NOT NULL,
     standard boolean DEFAULT false NOT NULL,
     deleted boolean DEFAULT false NOT NULL,
-    date_created date DEFAULT now() NOT NULL,
-    date_edited date DEFAULT now() NOT NULL
+    date_created timestamptz DEFAULT now() NOT NULL,
+    date_edited timestamptz DEFAULT now() NOT NULL
 );
 --CREATE TABLE public.contacts
 CREATE TABLE public.contacts (
@@ -99,7 +99,7 @@ CREATE TABLE public.contacts (
 CREATE TABLE payroll.employee_info (
     id bigserial NOT NULL,
     employee_id bigint NOT NULL,
-    date_created date NOT NULL DEFAULT now(),
+    date_created timestamptz NOT NULL DEFAULT now(),
     born date NOT NULL DEFAULT '1970-01-01'::date,
     social_security character varying NOT NULL DEFAULT ''::character varying,
     social_security_exempt boolean NOT NULL DEFAULT false,
@@ -107,7 +107,7 @@ CREATE TABLE payroll.employee_info (
     wage numeric(12,2) NOT NULL DEFAULT 0.00,
     payments_per_year smallint NOT NULL DEFAULT 24,
     married boolean NOT NULL DEFAULT false,
-    last_updated date NOT NULL DEFAULT now(),
+    last_updated timestamptz NOT NULL DEFAULT now(),
     state_income_status boolean NOT NULL DEFAULT false,
     state_credits smallint NOT NULL DEFAULT 0,
     state_extra_withholding numeric(12,2) NOT NULL DEFAULT 0.00,
@@ -197,7 +197,8 @@ CREATE TABLE public.gl_transactions (
     id bigserial primary key,
     date_inserted date DEFAULT now() NOT NULL,
     contact_id bigint REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    loan_payment boolean DEFAULT false
+    loan_payment boolean DEFAULT false,
+    entered_at timestamptz DEFAULT now()
 );
 --CREATE TABLE public.gl_entries
 CREATE TABLE public.gl_entries (
@@ -213,7 +214,8 @@ CREATE TABLE public.gl_entries (
     loan_payment boolean DEFAULT false NOT NULL,
     date_reconciled date,
     gl_transaction_id bigint NOT NULL REFERENCES public.gl_transactions(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT credit_or_debit_is_not_null CHECK (((credit_account IS NOT NULL) OR (debit_account IS NOT NULL)))
+    CONSTRAINT credit_or_debit_is_not_null CHECK (((credit_account IS NOT NULL) OR (debit_account IS NOT NULL))),
+    entered_at timestamptz DEFAULT now()
 );
 --CREATE TABLE payroll.emp_payments
 CREATE TABLE payroll.emp_payments (
@@ -232,7 +234,7 @@ CREATE TABLE payroll.emp_pdf_archive (
     fed_withholding_pdf bytea,
     state_withholding_pdf bytea,
     archived boolean DEFAULT false NOT NULL,
-    date_inserted date
+    date_inserted timestamptz
 );
 --CREATE TABLE public.tax_rates
 CREATE TABLE public.tax_rates (
@@ -257,8 +259,8 @@ CREATE TABLE public.units (
     deleted boolean DEFAULT false NOT NULL,
     parent_id integer REFERENCES public.units (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     parent_qty numeric(12,4),
-    date_created date DEFAULT now() NOT NULL,
-    date_edited date DEFAULT now() NOT NULL,
+    date_created timestamptz DEFAULT now() NOT NULL,
+    date_edited timestamptz DEFAULT now() NOT NULL,
     CONSTRAINT unit_parent_is_another_unit
         CHECK (parent_id IS NULL OR parent_id <> id),
     CONSTRAINT unit_parent_qty_together
@@ -349,8 +351,8 @@ CREATE TABLE public.contact_shipping_addresses (
     shipping_carrier_id bigint REFERENCES public.shipping_carriers(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     standard boolean DEFAULT false NOT NULL,
     deleted boolean DEFAULT false NOT NULL,
-    date_created date DEFAULT now() NOT NULL,
-    date_edited date DEFAULT now() NOT NULL,
+    date_created timestamptz DEFAULT now() NOT NULL,
+    date_edited timestamptz DEFAULT now() NOT NULL,
     country character varying DEFAULT 'USA' NOT NULL
 );
 --CREATE TABLE public.statements
@@ -360,7 +362,7 @@ CREATE TABLE public.statements (
     date_inserted date DEFAULT now() NOT NULL,
     customer_id bigint NOT NULL REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     amount numeric(12,2) DEFAULT 0.00 NOT NULL,
-    print_date date ,
+    print_date timestamptz ,
     pdf bytea,
     printed boolean DEFAULT False NOT NULL
 );
@@ -383,7 +385,8 @@ CREATE TABLE public.payments_incoming (
     payment_receipt_pdf bytea,
     statement_id bigint REFERENCES public.statements(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     discount_cash_back numeric(12,2) DEFAULT 0.00 NOT NULL,
-    gl_entries_discount_cash_back_id bigint REFERENCES public.gl_entries(id) ON UPDATE RESTRICT ON DELETE RESTRICT
+    gl_entries_discount_cash_back_id bigint REFERENCES public.gl_entries(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    entered_at timestamptz DEFAULT now()
 );
 --CREATE TABLE public.invoices
 CREATE TABLE public.invoices (
@@ -394,7 +397,7 @@ CREATE TABLE public.invoices (
     canceled boolean DEFAULT false NOT NULL,
     active boolean DEFAULT true NOT NULL,
     date_paid date,
-    date_printed date,
+    date_printed timestamptz,
     date_created date DEFAULT now() NOT NULL,
     subtotal numeric(12,2) DEFAULT 0.00 NOT NULL,
     tax numeric(12,2) DEFAULT 0.00 NOT NULL,
@@ -411,7 +414,8 @@ CREATE TABLE public.invoices (
     dated_for date,
     finance_charge boolean NOT NULL DEFAULT false,
     finance_rate numeric(12,6),
-    shipping_address_id bigint REFERENCES public.contact_shipping_addresses(id) ON UPDATE RESTRICT ON DELETE RESTRICT
+    shipping_address_id bigint REFERENCES public.contact_shipping_addresses(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    entered_at timestamptz DEFAULT now()
 );
 --CREATE TABLE public.invoice_items
 CREATE TABLE public.invoice_items (
@@ -435,7 +439,7 @@ CREATE TABLE public.credit_memos (
     name character varying,
     customer_id bigint NOT NULL REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     date_created date NOT NULL,
-    date_printed date,
+    date_printed timestamptz,
     total numeric(12,2) DEFAULT 0.00 NOT NULL,
     tax numeric(12,2) DEFAULT 0.00 NOT NULL,
     amount_owed numeric(12,2) DEFAULT 0.00 NOT NULL,
@@ -495,8 +499,8 @@ CREATE TABLE public.documents (
     closed boolean DEFAULT FALSE NOT NULL,
     printed boolean DEFAULT FALSE NOT NULL,
     dated_for date NOT NULL,
-    date_printed date,
-    date_created date NOT NULL,
+    date_printed timestamptz,
+    date_created timestamptz NOT NULL,
     subtotal numeric(12,2),
     tax numeric(12,2),
     total numeric(12,2),
@@ -536,7 +540,7 @@ CREATE TABLE public.files (
     file_data bytea NOT NULL,
     contact_id smallint NOT NULL REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     name character varying NOT NULL,
-    date_inserted date NOT NULL
+    date_inserted timestamptz NOT NULL
 );
 --CREATE TABLE public.fiscal_years
 CREATE TABLE public.fiscal_years (
@@ -558,7 +562,8 @@ CREATE TABLE public.incoming_invoices (
     amount numeric(12,2),
     attached_pdf bytea,
     gl_entry_id bigint REFERENCES public.gl_entries (id) MATCH SIMPLE ON UPDATE RESTRICT ON DELETE RESTRICT,
-    gl_transaction_id bigint REFERENCES public.gl_transactions (id) MATCH SIMPLE ON UPDATE NO ACTION ON DELETE RESTRICT
+    gl_transaction_id bigint REFERENCES public.gl_transactions (id) MATCH SIMPLE ON UPDATE NO ACTION ON DELETE RESTRICT,
+    entered_at timestamptz DEFAULT now()
 );
 
 --CREATE TABLE public.locations
@@ -576,7 +581,7 @@ CREATE TABLE public.purchase_orders (
     closed boolean DEFAULT False NOT NULL,
     printed boolean DEFAULT False NOT NULL,
     date_paid date,
-    date_printed date,
+    date_printed timestamptz,
     date_created date DEFAULT now() NOT NULL,
     received boolean DEFAULT False NOT NULL,
     total numeric(12,2),
@@ -589,7 +594,8 @@ CREATE TABLE public.purchase_orders (
     invoiced boolean DEFAULT False NOT NULL,
     amount_due numeric(12,2),
     attached_pdf bytea,
-    gl_transaction_payment_id bigint REFERENCES gl_transactions ON UPDATE RESTRICT ON DELETE RESTRICT
+    gl_transaction_payment_id bigint REFERENCES gl_transactions ON UPDATE RESTRICT ON DELETE RESTRICT,
+    entered_at timestamptz DEFAULT now()
 );
 --CREATE TABLE public.purchase_order_items
 CREATE TABLE public.purchase_order_items (
@@ -663,7 +669,7 @@ CREATE TABLE public.mailing_lists (
     id serial primary key,
     name character varying NOT NULL,
     active boolean DEFAULT true NOT NULL,
-    date_inserted date DEFAULT now() NOT NULL,
+    date_inserted timestamptz DEFAULT now() NOT NULL,
     auto_add boolean DEFAULT False NOT NULL
 );
 --CREATE TABLE public.mailing_list_register
@@ -672,13 +678,13 @@ CREATE TABLE public.mailing_list_register (
     contact_id bigint NOT NULL REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     active boolean DEFAULT true NOT NULL,
     mailing_list_id bigint NOT NULL REFERENCES public.mailing_lists(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    date_inserted date DEFAULT now() NOT NULL,
+    date_inserted timestamptz DEFAULT now() NOT NULL,
     printed boolean NOT NULL DEFAULT False
 );
 --CREATE TABLE public.phone_blacklist
 CREATE TABLE public.phone_blacklist (
     number character varying NOT NULL,
-    date_called date,
+    date_called timestamptz,
     blocked_calls integer
 );
 --CREATE TABLE public.product_assembly_items
@@ -734,7 +740,7 @@ CREATE TABLE public.resources (
     parent_id integer REFERENCES public.resources(id) ON DELETE RESTRICT,
     subject character varying NOT NULL DEFAULT '',
     contact_id integer REFERENCES public.contacts(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    date_created date DEFAULT now() NOT NULL,
+    date_created timestamptz DEFAULT now() NOT NULL,
     dated_for date,
     notes character varying DEFAULT ''::character varying,
     tag_id integer REFERENCES public.resource_tags(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -786,7 +792,7 @@ CREATE TABLE public.manufacturing_projects (
     qty integer NOT NULL,
     active boolean NOT NULL DEFAULT True,
     batch_notes varchar NOT NULL DEFAULT '',
-    date_created date DEFAULT now() NOT NULL,
+    date_created timestamptz DEFAULT now() NOT NULL,
     destination_location_id integer REFERENCES public.locations(id) ON UPDATE RESTRICT ON DELETE RESTRICT
 );
 
@@ -839,7 +845,7 @@ CREATE TABLE public.settings (
     inventory_capitalized boolean DEFAULT false NOT NULL,
     statement_finish_date date NOT NULL,
     cost_decrease_alert numeric(5,2) NOT NULL,
-    last_backup date NOT NULL,
+    last_backup timestamptz NOT NULL,
     backup_frequency_days integer NOT NULL,
     statement_day_of_month integer NOT NULL,
     date_format character varying NOT NULL,
@@ -893,7 +899,7 @@ CREATE TABLE settings.purchase_order (
 CREATE TABLE sql.history (
     name character varying NOT NULL,
     command character varying NOT NULL,
-    date_inserted date NOT NULL,
+    date_inserted timestamptz NOT NULL,
     current boolean
 );
 
@@ -929,7 +935,7 @@ CREATE TABLE public.budgets (
     name varchar NOT NULL, 
     fiscal_id bigint NOT NULL REFERENCES fiscal_years ON DELETE RESTRICT, 
     total numeric(12,2) NOT NULL, 
-    date_created date NOT NULL DEFAULT now(), 
+    date_created timestamptz NOT NULL DEFAULT now(), 
     active boolean NOT NULL DEFAULT TRUE
 );
 
@@ -940,7 +946,7 @@ CREATE TABLE public.budget_amounts (
     name varchar NOT NULL, 
     amount numeric(12,2) NOT NULL, 
     account bigint NOT NULL REFERENCES gl_accounts ON DELETE RESTRICT ON UPDATE CASCADE, 
-    date_created date NOT NULL DEFAULT now()
+    date_created timestamptz NOT NULL DEFAULT now()
 );
 
 --Add UNIQUE constraints

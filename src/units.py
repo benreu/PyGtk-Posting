@@ -261,7 +261,7 @@ class UnitsGUI:
 				cursor.execute("UPDATE units SET "
 									"(name, abbreviation, category, parent_id, "
 									"parent_qty, date_edited) = "
-									"(%s, %s, %s, %s, %s, CURRENT_DATE) "
+									"(%s, %s, %s, %s, %s, now()) "
 									"WHERE id = %s",
 									(name, abbreviation, category, parent_id,
 									parent_qty, row_id))

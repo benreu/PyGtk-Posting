@@ -119,7 +119,7 @@ class SQLWindowGUI(Gtk.Builder):
 		end = self.source_buffer.get_end_iter()
 		command = self.source_buffer.get_text(start, end, True)
 		cursor.execute("INSERT INTO sql.history (name, command, date_inserted) "
-						"VALUES (%s, %s, CURRENT_DATE) ON CONFLICT (name) "
+						"VALUES (%s, %s, now()) ON CONFLICT (name) "
 						"DO UPDATE SET command = %s WHERE history.name = %s", 
 						(name, command, command, name))
 		DB.commit()
@@ -195,7 +195,7 @@ class SQLWindowGUI(Gtk.Builder):
 		if cursor.fetchone() == None:
 			cursor.execute("INSERT INTO sql.history "
 							"(name, command, date_inserted, current) VALUES "
-							"('Current', %s, CURRENT_DATE, TRUE)", (command,))
+							"('Current', %s, now(), TRUE)", (command,))
 		DB.commit()
 		cursor.close()
 

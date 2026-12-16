@@ -76,7 +76,7 @@ class AssembledVersionsGUI (Gtk.Builder):
 						"id::text, "
 						"version_name, "
 						"date_created::text, "
-						"format_date(date_created), "
+						"format_date(date_created::date), "
 						"active "
 					"FROM product_assembly_versions "
 					"WHERE product_id = %s ORDER BY version_name, date_created",

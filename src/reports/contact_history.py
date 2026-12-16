@@ -396,7 +396,7 @@ class ContactHistoryGUI (Gtk.Builder):
 								"amount, "
 								"amount::text, "
 								"print_date::text, "
-								"format_date(print_date) "
+								"format_date(print_date::date) "
 							"FROM statements AS s "
 							"WHERE customer_id = %s "
 							"ORDER BY date_inserted, id",
@@ -495,7 +495,7 @@ class ContactHistoryGUI (Gtk.Builder):
 								"COALESCE(total, 0.00), "
 								"COALESCE(total, 0.00)::text, "
 								"date_printed::text, "
-								"format_date(date_printed) "
+								"format_date(date_printed::date) "
 							"FROM invoices AS i "
 							"WHERE (customer_id, canceled) = "
 							"(%s, False) ORDER BY dated_for",

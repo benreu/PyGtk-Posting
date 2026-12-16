@@ -17,7 +17,6 @@
 
 
 from gi.repository import Gtk, Gdk, GLib
-from datetime import datetime, timedelta
 import re, psycopg2
 import documenting
 from dateutils import DateTimeCalendar
@@ -739,9 +738,9 @@ class DocumentGUI:
 								"document_type_id, "
 								"pending_invoice) "
 							"VALUES "
-							"(%s, %s, %s, %s, %s, %s, %s, %s) "
+							"(%s, %s, %s, %s, now(), %s, %s, %s) "
 							"RETURNING id",
-							(self.contact_id, False, False, False, datetime.today(), self.date, self.document_type_id, False))
+							(self.contact_id, False, False, False, self.date, self.document_type_id, False))
 		self.document_id = cursor.fetchone()[0]
 		cursor.close()
 		self.set_document_name ()

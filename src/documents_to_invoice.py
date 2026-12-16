@@ -60,7 +60,7 @@ class DocumentsToInvoiceGUI:
 								"c.name, "
 								"d.name, "
 								"date_created::text, "
-								"format_date(date_created) "
+								"format_date(date_created::date) "
 							"FROM documents AS d "
 							"JOIN contacts AS c ON c.id = d.contact_id "
 							"WHERE (canceled, invoiced, pending_invoice) = "

@@ -19,6 +19,10 @@
   document for the ones that made those entries, and lists each with its
   <gui>Type</gui>, <gui>Number</gui>, <gui>Contact</gui> and <gui>Date</gui>.</p>
 
+  <p><gui>Date</gui> is the day the entry counts for in the books.
+  <gui>Entered</gui> is when it was posted, which can be much later. It is
+  empty for entries from before PyGtk Posting kept it.</p>
+
   <p>Double click a document, or right click it and choose <gui>Open source
   document</gui>, to open it: an invoice in the <link xref="invoice_hub"/>, a
   purchase order in the <link xref="purchase_order_hub">PO hub</link>, and so

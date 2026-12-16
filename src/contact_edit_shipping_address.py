@@ -133,7 +133,7 @@ class ContactEditShippingAddressGUI:
 						"(description, address, city, state, zip, "
 						"shipping_carrier_id, standard, country, "
 						"date_edited) = "
-						"(%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_DATE) "
+						"(%s, %s, %s, %s, %s, %s, %s, %s, now()) "
 						"WHERE id = %s ",
 						(description, address, city, state, zip_code,
 						carrier_id, standard, country,

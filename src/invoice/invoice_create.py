@@ -209,7 +209,7 @@ class Setup:
         result = p.print_dialog()
         if result == Gtk.PrintOperationResult.APPLY:
             cursor = DB.cursor()
-            cursor.execute("UPDATE invoices SET date_printed = CURRENT_DATE "
+            cursor.execute("UPDATE invoices SET date_printed = now() "
                            "WHERE id = %s", (self.invoice_id,))
             cursor.close()
         return result
@@ -221,7 +221,7 @@ class Setup:
         result = p.print_directly()
         cursor = DB.cursor()
         if result == Gtk.PrintOperationResult.APPLY:
-            cursor.execute("UPDATE invoices SET date_printed = CURRENT_DATE "
+            cursor.execute("UPDATE invoices SET date_printed = now() "
                            "WHERE id = %s", (self.invoice_id,))
         cursor.close()
         return result

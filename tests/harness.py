@@ -245,6 +245,15 @@ SCAN_PRODUCT_SCHEMA_PROBE = """
 SELECT to_regprocedure('public.process_invoice_product(bigint, bigint)') IS NULL
 """
 
+# 0.7.47, only what the code selects by name. Its other half turns dates into
+# datetimes, which rewrites 28 tables, and nothing needs it: every query asks
+# for the day of those columns, and a date has one as well
+ENTERED_AT_SCHEMA_PROBE = """
+SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+	(table_schema, table_name, column_name) =
+	('public', 'gl_entries', 'entered_at'))
+"""
+
 _conn = None
 _schema_pending = True # until asked; a copy that is behind pays the DDL per test
 _settings_schema_pending = True
@@ -252,6 +261,7 @@ _gl_source_schema_pending = True
 _payment_adjustment_schema_pending = True
 _job_type_schema_pending = True
 _scan_product_schema_pending = True
+_entered_at_schema_pending = True
 try:
 	_conn = connect()
 	# asked here, before FakeDB opens the savepoint every test rolls back to, so
@@ -269,6 +279,8 @@ try:
 	_job_type_schema_pending = _probe.fetchone()[0]
 	_probe.execute(SCAN_PRODUCT_SCHEMA_PROBE)
 	_scan_product_schema_pending = _probe.fetchone()[0]
+	_probe.execute(ENTERED_AT_SCHEMA_PROBE)
+	_entered_at_schema_pending = _probe.fetchone()[0]
 	_probe.close()
 	_conn.rollback()
 	db_connection.DB = FakeDB(_conn)
@@ -607,6 +619,13 @@ def minor_update_block (version):
 # CREATE OR REPLACE FUNCTION locks no table
 PENDING_SCAN_PRODUCT_VERSION = '0.7.44'
 
+# 0.7.47, see ENTERED_AT_SCHEMA_PROBE
+PENDING_ENTERED_AT_SCHEMA = """
+ALTER TABLE public.gl_entries
+	ADD COLUMN IF NOT EXISTS entered_at timestamptz;
+ALTER TABLE public.gl_entries ALTER COLUMN entered_at SET DEFAULT now();
+"""
+
 class DBTestCase(unittest.TestCase):
 	def setUp(self):
 		if _conn is None:
@@ -638,11 +657,14 @@ class DBTestCase(unittest.TestCase):
 			self.cursor.execute(PENDING_JOB_TYPE_SCHEMA)
 		if _scan_product_schema_pending:
 			self.cursor.execute(minor_update_block(PENDING_SCAN_PRODUCT_VERSION))
+		if _entered_at_schema_pending:
+			self.cursor.execute(PENDING_ENTERED_AT_SCHEMA)
 		if _schema_pending or _settings_schema_pending \
 							or _gl_source_schema_pending \
 							or _payment_adjustment_schema_pending \
 							or _job_type_schema_pending \
-							or _scan_product_schema_pending:
+							or _scan_product_schema_pending \
+							or _entered_at_schema_pending:
 			# move the savepoint past the DDL. FakeDB.rollback () returns to
 			# test_sp, which was taken at import, so a window doing the usual
 			# DB.rollback () after a read would otherwise undo the columns just

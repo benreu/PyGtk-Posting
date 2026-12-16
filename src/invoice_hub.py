@@ -99,8 +99,8 @@ class InvoiceHubGUI(Gtk.Builder):
 							"i.date_created::text, "
 							"COALESCE(format_date(i.dated_for), 'N/A'), "
 							"i.dated_for::text, "
-							"COALESCE(format_date(i.date_printed), 'N/A'), "
-							"i.date_printed::text, "
+							"COALESCE(format_date(i.date_printed::date), 'N/A'), "
+							"format_timestamp(i.date_printed), "
 							"COALESCE(format_date(i.date_paid), 'N/A'), "
 							"i.date_paid::text, "
 							"i.doc_type, "
@@ -149,7 +149,8 @@ class InvoiceHubGUI(Gtk.Builder):
 		primary = self.get_object('primary_date_combo').get_active_id()
 		secondary = self.get_object('secondary_date_combo').get_active_id()
 		c = DB.cursor()
-		c.execute("WITH cte AS (SELECT %s - %s AS diff "
+		c.execute("WITH cte AS (SELECT %s::date - %s::date "
+								"AS diff "
 						"FROM invoices WHERE id = '%s') "
 					"SELECT diff::float, "
 						"make_interval(days => diff)::text FROM cte" %

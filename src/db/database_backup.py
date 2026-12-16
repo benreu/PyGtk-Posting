@@ -198,7 +198,7 @@ class BackupGUI(Gtk.Builder):
 			try:
 				c = db.cursor()
 				c.execute("SET lock_timeout = '5s'")
-				c.execute("UPDATE settings SET last_backup = CURRENT_DATE")
+				c.execute("UPDATE settings SET last_backup = now()")
 				db.commit()
 			finally:
 				db.close()

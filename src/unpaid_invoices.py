@@ -198,7 +198,7 @@ class GUI (Gtk.Builder):
 
 		if result == Gtk.PrintOperationResult.APPLY:
 			c = DB.cursor()
-			c.execute("UPDATE invoices SET date_printed = CURRENT_DATE "
+			c.execute("UPDATE invoices SET date_printed = now() "
 						"WHERE id = %s", (invoice_id,))
 			c.execute("INSERT INTO invoice_reprints (invoice_id, pdf_data) "
 						"VALUES (%s, %s)", (invoice_id, psycopg2.Binary(pdf_data)))

@@ -91,7 +91,7 @@ class ManufacturingHistoryGUI(Gtk.Builder):
 					"date_trunc('second', SUM(stop_time-start_time)/qty)::text, "
 					"COUNT(DISTINCT(employee_id)), "
 					"active, "
-					"format_date(date_created), "
+					"format_date(date_created::date), "
 					"date_created::text, "
 					"batch_notes "
 				"FROM manufacturing_projects AS m "

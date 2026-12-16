@@ -126,7 +126,7 @@ class ShippingCarriersGUI:
 			self.shipping_carrier_store[iter_][0] = row_id
 		else:
 			cursor.execute("UPDATE shipping_carriers "
-								"SET (name, date_edited) = (%s, CURRENT_DATE) "
+								"SET (name, date_edited) = (%s, now()) "
 								"WHERE id = %s",
 								(name, row_id))
 		cursor.close()

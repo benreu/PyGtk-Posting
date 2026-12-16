@@ -78,8 +78,8 @@ class PurchaseOrderHubGUI(Gtk.Builder):
 							"po.name, "
 							"format_date(po.date_created), "
 							"po.date_created::text, "
-							"COALESCE(format_date(po.date_printed), 'N/A'), "
-							"po.date_printed::text, "
+							"COALESCE(format_date(po.date_printed::date), 'N/A'), "
+							"format_timestamp(po.date_printed), "
 							"COALESCE(format_date(po.date_paid), 'N/A'), "
 							"po.date_paid::text, "
 							"po.total::money, "
@@ -141,7 +141,8 @@ class PurchaseOrderHubGUI(Gtk.Builder):
 		primary = self.get_object('primary_date_combo').get_active_id()
 		secondary = self.get_object('secondary_date_combo').get_active_id()
 		c = DB.cursor()
-		c.execute("WITH cte AS (SELECT %s - %s AS diff "
+		c.execute("WITH cte AS (SELECT %s::date - %s::date "
+								"AS diff "
 						"FROM purchase_orders WHERE id = '%s') "
 					"SELECT diff::float, "
 						"make_interval(days => diff)::text FROM cte" %

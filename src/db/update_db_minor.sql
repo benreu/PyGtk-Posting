@@ -1938,3 +1938,99 @@ BEGIN
 	END LOOP;
 END
 $$;
+
+--0.7.47
+/* When something was made, edited or printed is a moment, and was kept as a
+   day: filled in by now(), with the time thrown away. The days of the books,
+   which somebody chooses, stay days.
+
+   What is there already becomes noon, since the hour is not known. Midnight on
+   a server in UTC is the evening before in New York, so a change of the
+   database's zone would have moved every old row back a day. Noon stays on its
+   day there. What was made today is not put later than now, or what is made
+   in the next hours would come before it.
+
+   A column that is converted already is passed over, so this can run again. */
+DO $$
+DECLARE
+	stamp record;
+BEGIN
+	FOR stamp IN
+		SELECT c.table_schema AS s, c.table_name AS t, c.column_name AS c,
+				c.column_default IS NOT NULL AS has_default
+			FROM information_schema.columns AS c
+			JOIN (VALUES
+				('public', 'invoices', 'date_printed'),
+				('public', 'purchase_orders', 'date_printed'),
+				('public', 'documents', 'date_printed'),
+				('public', 'documents', 'date_created'),
+				('public', 'credit_memos', 'date_printed'),
+				('public', 'statements', 'print_date'),
+				('public', 'settings', 'last_backup'),
+				('public', 'contact_shipping_addresses', 'date_created'),
+				('public', 'contact_shipping_addresses', 'date_edited'),
+				('public', 'shipping_carriers', 'date_created'),
+				('public', 'shipping_carriers', 'date_edited'),
+				('public', 'units', 'date_created'),
+				('public', 'units', 'date_edited'),
+				('public', 'budgets', 'date_created'),
+				('public', 'budget_amounts', 'date_created'),
+				('public', 'files', 'date_inserted'),
+				('public', 'mailing_lists', 'date_inserted'),
+				('public', 'mailing_list_register', 'date_inserted'),
+				('public', 'manufacturing_projects', 'date_created'),
+				('public', 'product_assembly_versions', 'date_created'),
+				('public', 'resources', 'date_created'),
+				('public', 'resource_ids_tag_ids', 'date_inserted'),
+				('public', 'phone_blacklist', 'date_called'),
+				('inventory', 'count_summaries', 'date_created'),
+				('inventory', 'count_rows', 'date_inserted'),
+				('payroll', 'employee_info', 'date_created'),
+				('payroll', 'employee_info', 'last_updated'),
+				('payroll', 'emp_pdf_archive', 'date_inserted'),
+				('settings', 'email_messages', 'date_created'),
+				('settings', 'mail_accounts', 'date_created'),
+				('settings', 'zebra_printers', 'date_created'),
+				('settings', 'zebra_templates', 'date_created'),
+				('sql', 'history', 'date_inserted'))
+				AS stamps (s, t, c)
+				ON (stamps.s, stamps.t, stamps.c) =
+					(c.table_schema, c.table_name, c.column_name)
+			WHERE c.data_type = 'date'
+	LOOP
+		EXECUTE format('ALTER TABLE %1$I.%2$I ALTER COLUMN %3$I TYPE timestamptz
+						USING CASE WHEN %3$I = CURRENT_DATE
+							THEN LEAST((%3$I + time ''12:00'')::timestamptz,
+										now())
+							ELSE (%3$I + time ''12:00'')::timestamptz END',
+						stamp.s, stamp.t, stamp.c);
+		IF stamp.has_default THEN
+			EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN %I SET DEFAULT now()',
+							stamp.s, stamp.t, stamp.c);
+		END IF;
+	END LOOP;
+END
+$$;
+/* When something went into the books, beside the day it counts for. Nothing
+   kept that, so a line dated last year could have been posted last year or
+   this morning. What is there already stays empty: the default is set after
+   the column is made, because it is not known. */
+DO $$
+DECLARE
+	book text;
+BEGIN
+	FOREACH book IN ARRAY ARRAY['gl_transactions', 'gl_entries',
+								'payments_incoming', 'invoices',
+								'purchase_orders', 'incoming_invoices'] LOOP
+		IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+						(table_schema, table_name, column_name) =
+						('public', book, 'entered_at')) THEN
+			EXECUTE format('ALTER TABLE public.%I
+								ADD COLUMN entered_at timestamptz', book);
+			EXECUTE format('ALTER TABLE public.%I
+								ALTER COLUMN entered_at SET DEFAULT now()',
+								book);
+		END IF;
+	END LOOP;
+END
+$$;

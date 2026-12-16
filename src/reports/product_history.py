@@ -322,7 +322,7 @@ class ProductHistoryGUI (Gtk.Builder):
 								"SUM(stop_time - start_time)::text, "
 								"COUNT(DISTINCT(employee_id)), "
 								"date_created::text, "
-								"format_date(date_created) "
+								"format_date(date_created::date) "
 							"FROM manufacturing_projects AS mp "
 							"JOIN time_clock_projects AS tcp "
 								"ON tcp.id = mp.time_clock_projects_id "

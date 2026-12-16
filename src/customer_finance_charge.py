@@ -157,7 +157,7 @@ class CustomerFinanceChargeGUI:
 				pdf_data = fp.read()
 			c = DB.cursor()
 			c.execute("UPDATE invoices "
-						"SET (pdf_data, date_printed) = (%s, CURRENT_DATE) "
+						"SET (pdf_data, date_printed) = (%s, now()) "
 						"WHERE id = %s",
 						(pdf_data, invoice_id))
 			c.close()

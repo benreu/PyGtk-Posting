@@ -26,6 +26,10 @@
       <column type="glong"/>
       <!-- column-name aux_id -->
       <column type="glong"/>
+      <!-- column-name entered_at -->
+      <column type="gchararray"/>
+      <!-- column-name entered_at_formatted -->
+      <column type="gchararray"/>
     </columns>
   </object>
   <object class="GtkWindow" id="window">
@@ -138,6 +142,20 @@
                   <object class="GtkCellRendererText"/>
                   <attributes>
                     <attribute name="text">6</attribute>
+                  </attributes>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkTreeViewColumn">
+                <property name="resizable">True</property>
+                <property name="title" translatable="yes">Entered</property>
+                <property name="reorderable">True</property>
+                <property name="sort_column_id">11</property>
+                <child>
+                  <object class="GtkCellRendererText"/>
+                  <attributes>
+                    <attribute name="text">12</attribute>
                   </attributes>
                 </child>
               </object>

@@ -67,7 +67,7 @@ class ContactEditFilesGUI(Gtk.Builder):
 						"name, "
 						"(octet_length(file_data)/1000)::text || ' Kb', "
 						"date_inserted::text, "
-						"format_date(date_inserted) "
+						"format_date(date_inserted::date) "
 					"FROM files "
 					"WHERE contact_id = %s ORDER BY name",
 					(self.contact_id,))
