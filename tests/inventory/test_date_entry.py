@@ -591,6 +591,7 @@ class ListsTest (DateTestCase):
 	def test_payments_received (self):
 		module = importlib.import_module('reports.payments_received')
 		gui = module.PaymentsReceivedGUI()
+		self.edit_mode(gui.builder)
 		payment_id = self.one("SELECT max(id) FROM payments_incoming")
 		self.cursor.execute("UPDATE payments_incoming SET date_inserted = %s "
 							"WHERE id = %s", (OPEN, payment_id))

@@ -263,8 +263,18 @@ class PaymentsReceivedGUI:
 		self.builder.get_object('label2').set_label(amount_received)
 		DB.rollback()
 
+	def edit_mode (self):
+		"whether the list can be changed, and how to when it can not"
+		if self.builder.get_object('edit_mode_checkbutton').get_active():
+			return True
+		self.show_error_dialog("To change a payment, check Edit mode in the "
+								"window menu.")
+		return False
+
 	def date_edited (self, cellrenderertext, path, text):
 		if text == self.payment_store[path][2]:
+			return
+		if not self.edit_mode ():
 			return
 		if self.payment_store[path][10] == False:
 			self.show_error_dialog("Fiscal year is already closed!")
@@ -292,6 +302,8 @@ class PaymentsReceivedGUI:
 	def amount_edited (self, cellrenderertext, path, text):
 		if text == self.payment_store[path][5]:
 			return
+		if not self.edit_mode ():
+			return
 		if self.payment_store[path][10] == False:
 			self.show_error_dialog("Fiscal year is already closed!")
 			return
@@ -315,6 +327,8 @@ class PaymentsReceivedGUI:
 		payment_type = model[treeiter][1]
 		if payment_type == self.payment_store[path][6]:
 			return
+		if not self.edit_mode ():
+			return
 		if self.payment_store[path][9] == True:
 			self.show_error_dialog("Payment is already deposited!")
 			return
@@ -337,6 +351,8 @@ class PaymentsReceivedGUI:
 
 	def description_edited (self, cellrenderertext, path, description):
 		if description == self.payment_store[path][7]:
+			return
+		if not self.edit_mode ():
 			return
 		if self.payment_store[path][9] == True:
 			self.show_error_dialog("Payment is already deposited!")

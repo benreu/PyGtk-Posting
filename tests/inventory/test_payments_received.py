@@ -1,8 +1,9 @@
-# test_payment_amount.py
+# test_payments_received.py
 #
-# Correcting a payment's amount in Payments received. Its SQL put an UPDATE
+# Correcting a payment in Payments received. Changing its amount put an UPDATE
 # inside a WHERE, which Postgres does not take, so it failed every time. Now
 # the payment and the ledger change together, and the books stay in balance.
+# None of it can be changed until Edit mode has asked for the password.
 
 import os, sys
 import unittest
@@ -24,7 +25,7 @@ BANK, REVENUE, OTHER_REVENUE = 19901, 49901, 49902
 OLD, NEW = Decimal('100.00'), Decimal('90.00')
 
 
-class PaymentAmountTest (DBTestCase):
+class PaymentsReceivedCase (DBTestCase):
 
 	def setUp (self):
 		super().setUp()
@@ -67,8 +68,8 @@ class PaymentAmountTest (DBTestCase):
 							"WHERE p.id = %s GROUP BY p.id", (payment_id,))
 		return self.cursor.fetchone()
 
-	def type_amount (self, payment_id, text):
-		"as it is typed into the list; what the window says about it, or None"
+	def open (self, payment_id):
+		"the window, with this payment in its first row"
 		from reports.payments_received import PaymentsReceivedGUI
 		self.gui = PaymentsReceivedGUI()
 		self.addCleanup(self.gui.window.destroy)
@@ -78,6 +79,18 @@ class PaymentAmountTest (DBTestCase):
 						'Check', '', '', False, True])
 		store.append([0, '', '', 'Another', 5.0, '5.00', 'Cash', '', '',
 						False, True])
+
+	def edit_mode (self):
+		return self.gui.builder.get_object('edit_mode_checkbutton')
+
+
+class PaymentAmountTest (PaymentsReceivedCase):
+
+	def type_amount (self, payment_id, text):
+		"as it is typed into the list; what the window says about it, or None"
+		self.open(payment_id)
+		with mock.patch('admin_utils.check_admin', return_value = True):
+			self.edit_mode().set_active(True)
 		with mock.patch.object(self.gui, 'show_error_dialog') as error:
 			self.gui.amount_edited(None, '0', text)
 		self.DB.rollback() # what was not committed is not there any more
@@ -138,6 +151,83 @@ class PaymentAmountTest (DBTestCase):
 			self.assertIsNone(self.type_amount(payment_id, 'ninety'))
 		error.assert_called_once()
 		self.assertEqual(self.amounts(payment_id), (OLD, [OLD]))
+
+
+class EditModeTest (PaymentsReceivedCase):
+
+	def setUp (self):
+		super().setUp()
+		import admin_utils
+		self.admin_utils = admin_utils
+		patch = mock.patch.object(admin_utils, 'is_admin', False)
+		patch.start()
+		self.addCleanup(patch.stop)
+
+	def log_in (self, window = None, value = True):
+		"what set_admin does, less the main window's menus"
+		self.admin_utils.is_admin = value
+		self.admin_utils.broadcaster.emit('admin_changed', value)
+
+	def check_edit_mode (self, password_dialog):
+		with mock.patch.object(self.admin_utils, 'AdminDialogGUI',
+								password_dialog):
+			self.edit_mode().set_active(True)
+
+	def saved (self, payment_id):
+		self.cursor.execute("SELECT p.amount, p.date_inserted, payment_text, "
+							"check_payment, ge.amount FROM payments_incoming AS p "
+							"JOIN gl_entries AS ge ON ge.id = p.gl_entries_id "
+							"WHERE p.id = %s", (payment_id,))
+		return self.cursor.fetchone()
+
+	def edits (self):
+		"each change there is to make; what the window said about every one"
+		types = self.gui.builder.get_object('payment_types_store')
+		cash = [row.iter for row in types if row[1] == 'Cash'][0]
+		with mock.patch.object(self.gui, 'show_error_dialog') as error:
+			self.gui.date_edited(None, '0', DAY.isoformat())
+			self.gui.amount_edited(None, '0', '90')
+			self.gui.payment_type_changed(None, '0', cash)
+			self.gui.description_edited(None, '0', '5150')
+		self.DB.rollback()
+		return [call[0][0] for call in error.call_args_list]
+
+	def test_nothing_changes_without_it (self):
+		payment_id = self.invoice_payment()
+		before = self.saved(payment_id)
+		self.open(payment_id)
+		said = self.edits()
+		self.assertEqual(len(said), 4)
+		for text in said:
+			self.assertIn('check Edit mode', text)
+		self.assertEqual(self.saved(payment_id), before)
+
+	def test_the_password_opens_it (self):
+		payment_id = self.invoice_payment()
+		self.open(payment_id)
+		self.check_edit_mode(self.log_in)
+		self.assertTrue(self.edit_mode().get_active())
+		self.assertEqual(self.edits(), [])
+		self.assertEqual(self.saved(payment_id), (NEW, DAY, '5150', False, NEW))
+
+	def test_the_wrong_password_does_not (self):
+		self.open(self.invoice_payment())
+		self.check_edit_mode(lambda window: None)
+		self.assertFalse(self.edit_mode().get_active())
+		self.assertEqual(len(self.edits()), 4)
+
+	def test_logging_out_closes_it (self):
+		self.open(self.invoice_payment())
+		self.check_edit_mode(self.log_in)
+		self.log_in(value = False)
+		self.assertFalse(self.edit_mode().get_active())
+		self.assertEqual(len(self.edits()), 4)
+
+	def test_leaving_a_cell_as_it_was_says_nothing (self):
+		self.open(self.invoice_payment())
+		with mock.patch.object(self.gui, 'show_error_dialog') as error:
+			self.gui.amount_edited(None, '0', str(OLD))
+		error.assert_not_called()
 
 
 if __name__ == '__main__':
