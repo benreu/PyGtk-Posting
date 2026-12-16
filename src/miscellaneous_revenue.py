@@ -21,7 +21,7 @@ from db.transactor import MiscRevenueTransaction
 from dateutils import DateTimeCalendar
 from db_connection import DB, broadcaster
 from constants import ui_directory
-from money import typed_amount
+from money import typed_amount, split_evenly
 import gui_utils
 import user_manual
 from accounts import revenue_account, revenue_list
@@ -287,10 +287,9 @@ class MiscellaneousRevenueGUI:
 		if lines == 0:
 			return
 		revenue_amount = self.builder.get_object('spinbutton1').get_text()
-		split_amount = Decimal(revenue_amount) / lines
-		split_amount = Decimal(split_amount).quantize(Decimal('0.01'))
-		for row in model:
-			row[3] = str(split_amount)
+		# whole cents that add up to the amount, the odd cent on the top rows
+		for row, amount in zip(model, split_evenly(revenue_amount, lines)):
+			row[3] = str(amount)
 		self.check_if_all_entries_valid ()
 
 	def delete_row_clicked (self, button):
