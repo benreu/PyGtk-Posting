@@ -130,6 +130,10 @@ class GUI(Gtk.Builder):
 			transactor.post_voided_check(bank_account, 
 											self.voided_cheque_date, 
 											cheque_number)
+			DB.commit()
+			if self.account_number != 0: # nothing is listed until one is chosen
+				self.populate_treeview ()
+				DB.rollback()
 
 	def reconcile_calendar_day_selected (self, calendar):
 		date = calendar.get_date()

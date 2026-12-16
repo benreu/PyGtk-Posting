@@ -55,7 +55,8 @@
   xref="miscellaneous_revenue"/>.</p>
   <p><gui>Voided check</gui> in the window menu records a check number that
   was voided: choose the <gui>Bank account</gui>, the <gui>Date</gui> and the
-  <gui>Check number</gui>, and click <gui>Apply voided check</gui>.</p>
+  <gui>Check number</gui>, and click <gui>Apply voided check</gui>. It is
+  saved at once, for 0.00.</p>
   </section>
 
   <section id="edit">
