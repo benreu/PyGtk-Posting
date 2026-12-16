@@ -38,6 +38,10 @@
   choose it, and the calendar closes. The arrows beside the month and the year
   only turn the pages; the date stays as it was until you click a day.</p>
 
+  <p>A date that is corrected in a list, such as the one in <link
+  xref="bank_statement"/>, is typed the same way. There a date that cannot be
+  used is refused with a message, and the line keeps the one it had.</p>
+
   <section id="colors">
   <title>Red and amber</title>
   <p>Rest the pointer on a colored box to read what it says about the

@@ -22,12 +22,10 @@ from threading import Thread
 import time
 from db_connection import DB, broadcaster, background_connection
 from constants import ui_directory
-import psycopg2
+from dateutils import typed_posting_date
+import gui_utils
 import user_manual
 import admin_utils
-import logging
-
-log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/reports/credit_card_statement_history.ui"
 
@@ -154,22 +152,17 @@ class CreditCardHistoryGUI(Gtk.Builder):
 		if not self.get_object('edit_mode_checkbutton').get_active():
 			return
 		store = self.get_object('statement_store')
-		c = DB.cursor()
-		row_id = store[path][0]
-		try:
-			c.execute("UPDATE gl_entries "
-						"SET date_inserted = %s WHERE id = %s "
-						"RETURNING date_inserted::text, "
-						"format_date(date_inserted)",
-						(text, row_id))
-		except psycopg2.DataError as e:
-			DB.rollback()
-			log.warning("not a date: %s", e)
-			self.get_object('label10').set_label(str(e))
-			dialog = self.get_object('dialog2')
-			dialog.run()
-			dialog.hide()
+		row_id, was = store[path][0], store[path][1]
+		date = gui_utils.typed(self.window,
+							lambda text: typed_posting_date(text, was), text)
+		if date == None:
 			return
+		c = DB.cursor()
+		c.execute("UPDATE gl_entries "
+					"SET date_inserted = %s WHERE id = %s "
+					"RETURNING date_inserted::text, "
+					"format_date(date_inserted)",
+					(date, row_id))
 		DB.commit()
 		for row in c.fetchall():
 			date_sorted = row[0]

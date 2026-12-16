@@ -20,6 +20,7 @@ from gi.repository import Gtk, GLib
 from decimal import Decimal
 from db_connection import DB, broadcaster
 from constants import ui_directory
+from dateutils import format_day, typed_date, typed_posting_date
 from money import typed_amount
 import gui_utils
 import user_manual
@@ -87,20 +88,12 @@ class EditGlEntryGUI(Gtk.Builder):
 		self.check_amount_validity()
 
 	def date_edited (self, cellrenderertext, path, text):
-		model = self.get_object('gl_entry_store')
-		c = DB.cursor()
-		try:
-			c.execute("SELECT %s::date::text, format_date(%s)", (text, text))
-		except Exception as e:
-			DB.rollback()
-			self.show_error_dialog(str(e))
+		row = self.get_object('gl_entry_store')[path]
+		date = gui_utils.typed(self.window,
+							lambda text: typed_posting_date(text, row[3]), text)
+		if date == None:
 			return
-		for row in c.fetchall():
-			date = row[0]
-			date_formatted = row[1]
-			iter_ = model.get_iter(path)
-			model[iter_][3] = date
-			model[iter_][4] = date_formatted
+		row[3], row[4] = date.isoformat(), format_day(date)
 
 	def debit_combo_changed (self, cellrenderercombo, path, treeiter):
 		'''get_iter needs the path the signal hands in. Without it this raised
@@ -132,27 +125,15 @@ class EditGlEntryGUI(Gtk.Builder):
 		model[path][11] = text
 
 	def reconcile_date_edited (self, cellrenderertext, path, text):
-		model = self.get_object('gl_entry_store')
-		if text == '':
-			iter_ = model.get_iter(path)
-			model[iter_][12] = False
-			model[iter_][13] = ''
-			model[iter_][14] = ''
+		row = self.get_object('gl_entry_store')[path]
+		if text.strip() == '':
+			row[12], row[13], row[14] = False, '', ''
 			return
-		c = DB.cursor()
-		try:
-			c.execute("SELECT %s::date::text, format_date(%s)", (text, text))
-		except Exception as e:
-			DB.rollback()
-			self.show_error_dialog(str(e))
+		# the bank's closing date, which is nothing in the books: any year
+		date = gui_utils.typed(self.window, typed_date, text)
+		if date == None:
 			return
-		for row in c.fetchall():
-			date = row[0]
-			date_formatted = row[1]
-			iter_ = model.get_iter(path)
-			model[iter_][12] = True
-			model[iter_][13] = date
-			model[iter_][14] = date_formatted
+		row[12], row[13], row[14] = True, date.isoformat(), format_day(date)
 
 	def check_amount_validity (self):
 		model = self.get_object('gl_entry_store')
@@ -196,14 +177,3 @@ class EditGlEntryGUI(Gtk.Builder):
 						reconciled, date_reconciled, row_id))
 		DB.commit()
 		self.window.destroy()
-
-	def show_error_dialog (self, error):
-		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,
-									buttons = Gtk.ButtonsType.CLOSE)
-		dialog.set_transient_for(self.window)
-		dialog.set_markup (error)
-		dialog.run()
-		dialog.destroy()
-
-
-

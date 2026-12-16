@@ -255,9 +255,13 @@ def typed_date (text):
 	'''parse_date in the order the company writes dates, for gui_utils.typed'''
 	return parse_date(text, day_first = company_day_first())
 
-def typed_posting_date (text):
-	"typed_date for something in the books, so only a day in an open fiscal year"
+def typed_posting_date (text, was = ''):
+	'''typed_date for something in the books, so only a day in an open fiscal
+	year. was is the date it has, as the database writes it: typing that again
+	moves nothing, whatever year it is in'''
 	day = typed_date(text)
+	if day.isoformat() == was:
+		return day
 	problem, _ = fiscal_check(day)
 	if problem:
 		raise ValueError(problem)

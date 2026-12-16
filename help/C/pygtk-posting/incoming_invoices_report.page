@@ -35,9 +35,11 @@
   <section id="edit">
   <title>Edit mode</title>
   <p>Check <gui>Edit mode</gui> in the window menu, which asks for the
-  administrator password, to change descriptions in the list, to uncheck
+  administrator password, to change dates and descriptions in the list, to uncheck
   <gui>Reconciled</gui>, and to right click a bill and choose <gui>Edit
-  incoming invoice</gui>; see <link xref="incoming_invoice_edit"/>.</p>
+  incoming invoice</gui>; see <link xref="incoming_invoice_edit"/>. A bill's
+  date has to be in an active fiscal year; see <link
+  xref="dates#fiscal"/>.</p>
   </section>
 
 </page>

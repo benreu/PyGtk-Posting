@@ -34,7 +34,8 @@
     card you are asked whether to use it again or choose another.</p></item>
   </steps>
 
-  <p>Click a charge's date or description to correct it.
+  <p>Click a charge's date or description to correct it. The date has to
+  be in an active fiscal year; see <link xref="dates#fiscal"/>.
   <gui>Refresh</gui> reloads the list, and <gui>Credit card statement
   history</gui> opens <link xref="credit_card_statement_history"/>.</p>
 

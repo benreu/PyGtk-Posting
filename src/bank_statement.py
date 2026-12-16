@@ -21,16 +21,14 @@ import psycopg2
 from datetime import datetime
 from db import transactor
 from decimal import Decimal
-from dateutils import DateTimeCalendar
+from dateutils import DateTimeCalendar, typed_posting_date
 from db_connection import DB, broadcaster
 from constants import ui_directory
 from money import amount_so_far
+import gui_utils
 import user_manual
 from accounts import expense_tree
 import admin_utils
-import logging
-
-log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/bank_statement.ui"
 
@@ -411,19 +409,16 @@ class GUI(Gtk.Builder):
 		entry.set_text(date)
 
 	def date_renderer_edited (self, renderer, path, text):
+		row = self.bank_transaction_store[path]
+		transaction_id, was = row[0], row[2]
+		date = gui_utils.typed(self.window,
+							lambda text: typed_posting_date(text, was), text)
+		if date == None:
+			return
 		c = DB.cursor()
-		transaction_id = self.bank_transaction_store[path][0]
-		try:
-			c.execute("UPDATE gl_entries "
-						"SET date_inserted = %s WHERE id = %s",
-						(text, transaction_id))
-		except psycopg2.DataError as e:
-			DB.rollback()
-			log.warning("not a date: %s", e)
-			self.get_object('label10').set_label(str(e))
-			dialog = self.get_object('dialog2')
-			dialog.run()
-			dialog.hide()
+		c.execute("UPDATE gl_entries "
+					"SET date_inserted = %s WHERE id = %s",
+					(date, transaction_id))
 		c.close()
 		self.populate_treeview ()
 		DB.commit()

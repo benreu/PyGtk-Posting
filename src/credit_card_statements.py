@@ -16,16 +16,13 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib
-import psycopg2
 from db import transactor
-from dateutils import DateTimeCalendar
+from dateutils import DateTimeCalendar, typed_posting_date
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import gui_utils
 import user_manual
 import admin_utils
-import logging
-
-log = logging.getLogger(__name__)
 
 UI_FILE = ui_directory + "/credit_card_statements.ui"
 
@@ -181,24 +178,19 @@ class CreditCardStatementGUI:
 		self.transactions_store[path][3] = text
 
 	def date_renderer_edited (self, renderer, path, text):
-		row_id = self.transactions_store[path][0]
-		cursor = DB.cursor()
-		try:
-			cursor.execute("UPDATE gl_entries SET date_inserted = %s "
-							"WHERE id = %s RETURNING format_date(date_inserted)",
-							(text, row_id))
-			#Postgres has a powerful date resolver, let it figure out the date
-			date_formatted = cursor.fetchone()[0]
-		except psycopg2.DataError as e:
-			cursor.close()
-			DB.rollback()
-			log.warning("not a date: %s", e)
-			self.show_error_dialog(str(e))
+		row = self.transactions_store[path]
+		row_id, was = row[0], row[1]
+		date = gui_utils.typed(self.window,
+							lambda text: typed_posting_date(text, was), text)
+		if date == None:
 			return
+		cursor = DB.cursor()
+		cursor.execute("UPDATE gl_entries SET date_inserted = %s "
+						"WHERE id = %s RETURNING date_inserted::text, "
+							"format_date(date_inserted)", (date, row_id))
+		row[1], row[2] = cursor.fetchone()
 		cursor.close()
 		DB.commit()
-		self.transactions_store[path][1] = text
-		self.transactions_store[path][2] = date_formatted
 
 	def date_renderer_editing_started (self, renderer, entry, path):
 		date = self.transactions_store[path][1]

@@ -17,10 +17,11 @@
 
 
 from gi.repository import Gtk
-import dateutils, psycopg2
 from decimal import Decimal
 from db_connection import DB, broadcaster
 from constants import ui_directory
+from dateutils import typed_posting_date
+import gui_utils
 import user_manual
 import admin_utils
 
@@ -260,27 +261,24 @@ class PaymentsReceivedGUI:
 		self.builder.get_object('label2').set_label(amount_received)
 		DB.rollback()
 
-	def date_edited (self, cellrenderertext, path, date):
-		if date == self.payment_store[path][2]:
+	def date_edited (self, cellrenderertext, path, text):
+		if text == self.payment_store[path][2]:
 			return
 		if self.payment_store[path][10] == False:
 			self.show_error_dialog("Fiscal year is already closed!")
 			return
+		date = gui_utils.typed(self.window, typed_posting_date, text)
+		if date == None:
+			return
 		row_id = self.payment_store[path][0]
 		cursor = DB.cursor()
-		try:
-			cursor.execute("UPDATE payments_incoming "
-								"SET date_inserted = %s "
-								"WHERE id = %s;"
-								"SELECT date_inserted::text, "
-								"format_date(date_inserted) "
-								"FROM payments_incoming WHERE id = %s",
-								(date, row_id, row_id))
-		except psycopg2.DataError as e:
-			cursor.close()
-			DB.rollback()
-			self.show_error_dialog(str(e))
-			return
+		cursor.execute("UPDATE payments_incoming "
+							"SET date_inserted = %s "
+							"WHERE id = %s;"
+							"SELECT date_inserted::text, "
+							"format_date(date_inserted) "
+							"FROM payments_incoming WHERE id = %s",
+							(date, row_id, row_id))
 		for row in cursor.fetchall():
 			date = row[0]
 			date_formatted = row[1]

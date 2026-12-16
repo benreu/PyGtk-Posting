@@ -27,8 +27,9 @@
   <p>Check <gui>Edit mode</gui> in the window menu to correct a payment's
   date, amount, type or description in the list. It asks for the
   administrator password. A payment in a closed <link
-  xref="fiscal_years">fiscal year</link> cannot be changed, and neither can the
-  amount of one already deposited.</p>
+  xref="fiscal_years">fiscal year</link> cannot be changed, and a payment
+  can only be given a date in an active one. The amount of a payment already
+  deposited cannot be changed either.</p>
   </section>
 
 </page>

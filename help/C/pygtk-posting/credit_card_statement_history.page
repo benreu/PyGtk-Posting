@@ -30,6 +30,8 @@
   <p>With <gui>Edit mode</gui> checked in the window menu, which asks for the
   administrator password, unchecking <gui>Reconciled</gui> on a line takes it
   back off its statement. Reconciling is only done in <link
-  xref="credit_card_statements"/>.</p>
+  xref="credit_card_statements"/>. A line's date and description can be
+  corrected as well. The date has to be in an active fiscal year; see <link
+  xref="dates#fiscal"/>.</p>
 
 </page>

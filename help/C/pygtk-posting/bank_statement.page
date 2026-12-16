@@ -39,7 +39,9 @@
   <p>Checks are saved as you click them, so a reconciliation can be finished
   later. The checked transactions are only stamped with the reconcile date,
   and leave the list, when they are saved. <gui>Refresh</gui> reloads the
-  list. Click a transaction's number, description or date to correct it.</p>
+  list. Click a transaction's number, description or date to correct it.
+  The date has to be in an active fiscal year; see <link
+  xref="dates#fiscal"/>.</p>
 
   <section id="missing">
   <title>Transactions the books are missing</title>

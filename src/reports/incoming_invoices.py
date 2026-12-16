@@ -17,10 +17,11 @@
 
 
 from gi.repository import Gtk, GLib
-import psycopg2
 from decimal import Decimal
 from db_connection import DB, broadcaster
 from constants import ui_directory
+from dateutils import typed_posting_date
+import gui_utils
 import open_file
 import user_manual
 from accounts import expense_tree
@@ -352,24 +353,22 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		model, path = selection.get_selected_rows()
 		if path == []:
 			return
-		row_id = model[path][0]
-		c = DB.cursor()
-		try:
-			c.execute("WITH update_ii AS (UPDATE incoming_invoices "
-						"SET date_created = %s WHERE id = %s "
-						"RETURNING gl_transaction_id), "
-						"update_ge AS (UPDATE gl_entries SET date_inserted = %s "
-						"WHERE gl_transaction_id = "
-							"(SELECT gl_transaction_id FROM update_ii)) "
-						"UPDATE gl_transactions SET date_inserted = %s "
-						"WHERE id = "
-							"(SELECT gl_transaction_id FROM update_ii)",
-						(text, row_id, text, text))
-		except psycopg2.DataError as e:
-			c.close()
-			DB.rollback()
-			self.show_error_dialog(str(e))
+		row_id, was = model[path][0], model[path][3]
+		date = gui_utils.typed(self.window,
+							lambda text: typed_posting_date(text, was), text)
+		if date == None:
 			return
+		c = DB.cursor()
+		c.execute("WITH update_ii AS (UPDATE incoming_invoices "
+					"SET date_created = %s WHERE id = %s "
+					"RETURNING gl_transaction_id), "
+					"update_ge AS (UPDATE gl_entries SET date_inserted = %s "
+					"WHERE gl_transaction_id = "
+						"(SELECT gl_transaction_id FROM update_ii)) "
+					"UPDATE gl_transactions SET date_inserted = %s "
+					"WHERE id = "
+						"(SELECT gl_transaction_id FROM update_ii)",
+					(date, row_id, date, date))
 		c.close()
 		DB.commit()
 		self.populate_incoming_invoice_store()
@@ -455,14 +454,3 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		c.close()
 		DB.commit()
 		store[path][5] = text
-
-	def show_error_dialog (self, error):
-		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,
-									buttons = Gtk.ButtonsType.CLOSE)
-		dialog.set_transient_for(self.window)
-		dialog.set_markup (error)
-		dialog.run()
-		dialog.destroy()
-
-
-

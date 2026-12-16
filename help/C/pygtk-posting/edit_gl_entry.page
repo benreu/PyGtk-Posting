@@ -21,10 +21,14 @@
   the administrator password first, and shows every line of the transaction
   the entry belongs to.</p>
 
-  <p>Change a line's <gui>Amount</gui>, its <gui>Debit</gui> or
-  <gui>Credit</gui> account, its <gui>Description</gui>, or whether it is
-  <gui>Reconciled</gui> and when, then click <gui>Save</gui>. Closing the window
-  without saving changes nothing.</p>
+  <p>Change a line's <gui>Amount</gui>, its <gui>Date</gui>, its
+  <gui>Debit</gui> or <gui>Credit</gui> account, its <gui>Description</gui>, or
+  whether it is <gui>Reconciled</gui> and when, then click <gui>Save</gui>.
+  Closing the window without saving changes nothing.</p>
+
+  <p>A new <gui>Date</gui> has to be in an active fiscal year; see <link
+  xref="dates#fiscal"/>. The date a line was reconciled can be any date, and
+  emptying it takes the line back off its statement.</p>
 
   <note style="warning"><p>This changes the books directly, behind the
   invoice, payment or other document that made the entry. Only use it when you

@@ -60,7 +60,7 @@ class ParseDateTest (unittest.TestCase):
 		self.refuse('12/15/26', True)
 
 	def test_a_year_no_calendar_gets_to (self):
-		'silrep had a bill dated in the year 20223, which Postgres takes'
+		'the ledger has a line dated in the year 20223, which Postgres takes'
 		self.refuse('5/9/20223')
 		self.refuse('May 9 20223')
 		self.refuse('20223-05-09')
@@ -491,6 +491,172 @@ class WindowsTest (DateTestCase):
 			gui.incoming_invoice_clicked(None)
 		message.assert_called_once_with('No date selected')
 		self.assertIsNone(gui.incoming_invoice)
+
+
+class ListsTest (DateTestCase):
+	'''a date corrected in a row of a list. Postgres reads dates as well, and
+	takes the year 20223'''
+
+	def setUp (self):
+		super().setUp()
+		self.entry_id = self.one(
+							"SELECT id FROM gl_entries "
+							"WHERE NOT EXISTS (SELECT 1 FROM incoming_invoices AS i "
+								"WHERE i.gl_transaction_id = "
+									"gl_entries.gl_transaction_id) "
+							"AND gl_transaction_id IS NOT NULL "
+							"ORDER BY id DESC LIMIT 1")
+		self.cursor.execute("UPDATE gl_entries SET date_inserted = %s "
+							"WHERE id = %s", (OPEN, self.entry_id))
+		self.DB.commit()
+
+	def row (self, sql):
+		self.cursor.execute(sql)
+		return self.cursor.fetchone()
+
+	def check (self, edit, saved):
+		'''edit (text) types a date in the row, and saved () is the one the row
+		has after it'''
+		self.assertEqual(saved(), OPEN)
+		for text, reason in (('5/9/20223', 'is not a date'),
+							('garbage', 'is not a date'),
+							('3/4/1992', 'Fiscal year Closed is closed.'),
+							('3/4/1993', 'No fiscal year covers')):
+			edit(text)
+			self.assertEqual(saved(), OPEN, text)
+			self.assertEqual(len(self.errors), 1, text)
+			self.assertIn(reason, self.errors.pop())
+		edit('')
+		self.assertEqual(saved(), OPEN)
+		edit('3/5/1991')
+		self.assertEqual(saved(), date(1991, 3, 5))
+		self.assertEqual(self.errors, [])
+		# a row that is already in a closed year may be opened and left
+		self.cursor.execute("UPDATE fiscal_years SET active = False "
+							"WHERE name = 'Open'")
+		self.DB.commit()
+		edit('3/5/1991')
+		self.assertEqual(self.errors, [])
+		edit('3/6/1991')
+		self.assertEqual(saved(), date(1991, 3, 5))
+		self.assertEqual(len(self.errors), 1)
+
+	def entry_date (self):
+		return self.one("SELECT date_inserted FROM gl_entries WHERE id = %s",
+							(self.entry_id,))
+
+	def add_row (self, store, **columns):
+		iter_ = store.append(None) if isinstance(store, Gtk.TreeStore) \
+								else store.append()
+		for column, value in columns.items():
+			store[iter_][int(column[1:])] = value
+		return store.get_path(iter_)
+
+	def test_bank_statement (self):
+		gui = importlib.import_module('bank_statement').GUI()
+		def edit (text):
+			# the window lists only the account chosen, so put the row back
+			gui.bank_transaction_store.clear()
+			path = self.add_row(gui.bank_transaction_store, _0 = self.entry_id,
+								_2 = self.entry_date().isoformat())
+			gui.date_renderer_edited(None, path, text)
+		with mock.patch.object(gui, 'populate_treeview'):
+			self.check(edit, self.entry_date)
+
+	def test_credit_card_statement (self):
+		module = importlib.import_module('credit_card_statements')
+		gui = module.CreditCardStatementGUI()
+		path = self.add_row(gui.transactions_store, _0 = self.entry_id,
+							_1 = OPEN.isoformat())
+		self.check(lambda text: gui.date_renderer_edited(None, path, text),
+					self.entry_date)
+		# what the cell starts from the next time it is clicked
+		self.assertEqual(gui.transactions_store[path][1], '1991-03-05')
+		self.assertEqual(gui.transactions_store[path][2],
+							self.format(date(1991, 3, 5)))
+
+	def edit_mode (self, gui):
+		with mock.patch('admin_utils.check_admin', return_value = True):
+			gui.get_object('edit_mode_checkbutton').set_active(True)
+
+	def test_credit_card_statement_history (self):
+		module = importlib.import_module('reports.credit_card_statement_history')
+		gui = module.CreditCardHistoryGUI()
+		self.edit_mode(gui)
+		path = self.add_row(gui.statement_store, _0 = self.entry_id,
+							_1 = OPEN.isoformat())
+		self.check(lambda text: gui.date_renderer_edited(None, path, text),
+					self.entry_date)
+
+	def test_payments_received (self):
+		module = importlib.import_module('reports.payments_received')
+		gui = module.PaymentsReceivedGUI()
+		payment_id = self.one("SELECT max(id) FROM payments_incoming")
+		self.cursor.execute("UPDATE payments_incoming SET date_inserted = %s "
+							"WHERE id = %s", (OPEN, payment_id))
+		self.DB.commit()
+		path = self.add_row(gui.payment_store, _0 = payment_id,
+							_2 = self.format(OPEN), _10 = True)
+		saved = lambda: self.one("SELECT date_inserted FROM payments_incoming "
+									"WHERE id = %s", (payment_id,))
+		def edit (text):
+			if text == '3/5/1991' and saved() == date(1991, 3, 5):
+				text = self.format(date(1991, 3, 5)) # as the cell has it
+			gui.date_edited(None, path, text)
+		self.check(edit, saved)
+		gui.payment_store[path][10] = False
+		with mock.patch.object(gui, 'show_error_dialog') as error:
+			gui.date_edited(None, path, '3/7/1991')
+		error.assert_called_once_with('Fiscal year is already closed!')
+
+	def test_incoming_invoices (self):
+		module = importlib.import_module('reports.incoming_invoices')
+		gui = module.IncomingInvoiceGUI()
+		self.edit_mode(gui)
+		invoice_id, transaction_id = self.row(
+							"SELECT id, gl_transaction_id FROM incoming_invoices "
+							"WHERE gl_transaction_id IS NOT NULL "
+							"ORDER BY id DESC LIMIT 1")
+		self.cursor.execute("UPDATE incoming_invoices SET date_created = %s "
+							"WHERE id = %s", (OPEN, invoice_id))
+		self.DB.commit()
+		saved = lambda: self.one("SELECT date_created FROM incoming_invoices "
+									"WHERE id = %s", (invoice_id,))
+		def edit (text):
+			gui.incoming_invoice_store.clear()
+			self.add_row(gui.incoming_invoice_store, _0 = invoice_id,
+							_3 = saved().isoformat())
+			selection = gui.get_object('incoming_invoices_tree_selection')
+			selection.select_path(0)
+			self.assertEqual(len(selection.get_selected_rows()[1]), 1)
+			gui.date_edited(None, 0, text)
+		with mock.patch.object(gui, 'populate_incoming_invoice_store'):
+			self.check(edit, saved)
+		self.cursor.execute("SELECT DISTINCT date_inserted FROM gl_entries "
+							"WHERE gl_transaction_id = %s", (transaction_id,))
+		self.assertEqual(self.cursor.fetchall(), [(date(1991, 3, 5),)])
+
+	def test_edit_gl_entry (self):
+		module = importlib.import_module('admin.edit_gl_entry')
+		gui = module.EditGlEntryGUI(self.entry_id)
+		store = gui.get_object('gl_entry_store')
+		path, = [row.path for row in store if row[0] == self.entry_id]
+		saved = lambda: date.fromisoformat(store[path][3])
+		self.check(lambda text: gui.date_edited(None, path, text), saved)
+		self.assertEqual(store[path][4], self.format(date(1991, 3, 5)))
+
+	def test_the_reconcile_date_of_a_gl_entry_is_the_banks (self):
+		module = importlib.import_module('admin.edit_gl_entry')
+		gui = module.EditGlEntryGUI(self.entry_id)
+		row = gui.get_object('gl_entry_store')[0]
+		gui.reconcile_date_edited(None, 0, '3/4/1993') # no fiscal year
+		self.assertEqual((row[12], row[13], row[14]),
+							(True, '1993-03-04', self.format(NO_YEAR)))
+		gui.reconcile_date_edited(None, 0, '3/4/20223')
+		self.assertEqual(row[13], '1993-03-04')
+		self.assertIn('is not a date', self.errors.pop())
+		gui.reconcile_date_edited(None, 0, '')
+		self.assertEqual((row[12], row[13], row[14]), (False, '', ''))
 
 
 if __name__ == '__main__':
