@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 								'..'))
 
 from harness import DBTestCase
-from gi.repository import GLib
+from gi.repository import GLib, Gtk
 
 NAMES = ['Import test one', 'Import test three', 'Import test two']
 
@@ -81,6 +81,28 @@ class ProductImportTest (DBTestCase):
 		self.gui.import_with_barcodes()
 		self.assertIn('IMP-2', self.message.call_args[0][0])
 		self.assertEqual(self.imported(), [])
+
+	def click (self):
+		button = Gtk.Button(sensitive = True)
+		self.gui.import_clicked(button)
+		return button.get_sensitive()
+
+	def test_a_barcode_can_be_corrected_and_tried_again (self):
+		self.cursor.execute("UPDATE products SET barcode = 'IMP-2' WHERE id = "
+							"(SELECT min(id) FROM products)")
+		self.DB.commit()
+		self.assertTrue(self.click())
+		self.store[2][3] = 'IMP-4'
+		self.assertFalse(self.click()) # saved, and not to be added twice
+		self.assertEqual([row[0] for row in self.imported()], NAMES)
+
+	def test_any_other_error_leaves_the_button_as_well (self):
+		button = Gtk.Button(sensitive = True)
+		with mock.patch('product_name_rules.normalize',
+						side_effect = ValueError), \
+				self.assertRaises(ValueError):
+			self.gui.import_clicked(button)
+		self.assertTrue(button.get_sensitive())
 
 
 if __name__ == '__main__':

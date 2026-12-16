@@ -46,7 +46,8 @@
   barcode with <gui>Prepend</gui>, or <gui>Just generate the barcodes when
   importing</gui>.</p>
   <p>Either every product in the list is imported or none is. If a barcode is
-  already taken, a message says which one and nothing is imported.</p>
+  already taken, a message says which one and nothing is imported. Correct it
+  in the list and click <gui>Import</gui> again.</p>
   </section>
 
 </page>

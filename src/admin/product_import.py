@@ -148,24 +148,31 @@ class ProductsImportGUI(Gtk.Builder):
 
 	def import_clicked (self, button):
 		button.set_sensitive(False)
+		imported = False
 		checkbutton = self.get_object('barcode_checkbutton')
-		if checkbutton.get_active() == True:
-			self.import_with_generated_barcodes()
-		else:
-			self.import_with_barcodes ()
+		try:
+			if checkbutton.get_active() == True:
+				imported = self.import_with_generated_barcodes()
+			else:
+				imported = self.import_with_barcodes ()
+		finally:
+			# nothing was saved, so the list can be corrected and tried again.
+			# Once it is saved, a second click would add everything twice
+			button.set_sensitive(not imported)
 
 	def import_with_generated_barcodes (self):
-		self.import_products (False)
+		return self.import_products (False)
 
 	def import_with_barcodes (self):
-		self.import_products (True)
+		return self.import_products (True)
 
 	def import_products (self, with_barcodes):
-		'''Save every product in the list, or none of them. All windows share one
-		transaction, and any of them may roll it back when it answers an event,
-		so events wait until this is committed: running them after each product
-		to draw the progress bar could lose the ones before it, and the import
-		still went on to the end as if nothing had happened.'''
+		'''Save every product in the list, or none of them, and say whether they
+		were saved. All windows share one transaction, and any of them may roll
+		it back when it answers an event, so events wait until this is
+		committed: running them after each product to draw the progress bar
+		could lose the ones before it, and the import still went on to the end
+		as if nothing had happened.'''
 		revenue_account = self.get_object('revenue_combo').get_active_id()
 		expense_account = self.get_object('expense_combo').get_active_id()
 		tax_rate_id = self.get_object('tax_rate_combo').get_active_id()
@@ -193,10 +200,11 @@ class ProductsImportGUI(Gtk.Builder):
 			DB.rollback()
 			log.warning("products not imported: %s", e)
 			self.show_message (str(e))
-			return
+			return False
 		finally:
 			c.close()
 		self.get_object('progressbar1').set_fraction(1.0)
+		return True
 
 	def show_message (self, error):
 		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,
