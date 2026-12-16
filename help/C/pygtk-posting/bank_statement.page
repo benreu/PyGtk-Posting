@@ -23,9 +23,9 @@
     <item><p>Choose the <gui>Bank Account</gui>. Its balance in the books is
     shown beside it, and every transaction not yet reconciled is
     listed.</p></item>
-    <item><p>Click the icon in <gui>Reconcile date</gui> and choose the
-    statement's closing date. A date already used for another statement is
-    refused.</p></item>
+    <item><p>Type or <link xref="dates">choose</link> the statement's closing
+    date in <gui>Reconcile date</gui>. A date already used for another
+    statement turns red and is refused.</p></item>
     <item><p>Type the bank's closing balance into <gui>Statement
     Balance</gui>.</p></item>
     <item><p>Check <gui>Reconciled</gui> on each transaction that appears on

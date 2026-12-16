@@ -29,6 +29,7 @@ import printing
 from db_connection import DB
 from constants import ui_directory, template_dir
 import open_file
+import gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/payroll/pay_stub.ui"
@@ -46,6 +47,7 @@ class PayStubGUI:
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry2'))
 		self.calendar.set_today()
 		self.time_sheet_copy_info = ''
 
@@ -126,16 +128,10 @@ class PayStubGUI:
 
 	def calendar_day_selected(self, calendar):
 		self.end_date_text = calendar.get_text()
-		#print(self.end_date_text)
-		self.builder.get_object('entry2').set_text(self.end_date_text)
 		self.pay_ending_date = calendar.get_datetime() 
 		self.populate_employee_combobox ()
 
 		
-	def calendar_entry_icon_released(self, entry, icon, event):
-		self.calendar.set_relative_to(entry)
-		self.calendar.show()		
-
 	def populate_py3o_self_data(self):
 		pp_info = Item()
 		cursor = DB.cursor()
@@ -284,7 +280,14 @@ class PayStubGUI:
 							items = items,pp_info = pp_info,dividends =dividends,
 							deductions = deductions,cash_advance = cash_advance)
 		
+	def has_date (self):
+		if self.pay_ending_date == None:
+			gui_utils.show_error(self.window, self.calendar.why_not ())
+		return self.pay_ending_date != None
+
 	def view_temp_copy(self,widget):
+		if not self.has_date ():
+			return
 		if self.employee_id == str(0):
 			for line in self.employee_store:
 				if line[0] == 0:
@@ -315,6 +318,8 @@ class PayStubGUI:
 		pass
 
 	def print_pay_close_clicked(self,button):
+		if not self.has_date ():
+			return
 		if self.employee_id == str(0):
 			for line in self.employee_store:
 				if line[0] != 0:

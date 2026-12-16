@@ -19,6 +19,10 @@
   records money the card processor takes out of, or puts back into, what it
   pays you: its fees, or a refund to a customer's card.</p>
 
+  <note style="warning"><p>This window does not open at present. Until it does,
+  enter the same two accounts in <link
+  xref="double_entry_transaction"/>.</p></note>
+
   <steps>
     <item><p>Type the <gui>Amount</gui> and choose the
     <gui>Date</gui>.</p></item>

@@ -50,8 +50,10 @@ class DocumentGUI:
 		self.document_id = 0
 		self.documents_store = self.builder.get_object('documents_store')
 		
-		self.calendar = DateTimeCalendar()
+		self.date = None
+		self.calendar = DateTimeCalendar(override = True) # nothing is posted
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		
 		enforce_target = Gtk.TargetEntry.new('text/plain', Gtk.TargetFlags(1), 129)
 		self.treeview = self.builder.get_object('treeview2')
@@ -146,7 +148,15 @@ class DocumentGUI:
 		import contacts_overview
 		contacts_overview.ContactsOverviewGUI()
 
+	def has_date (self):
+		self.calendar.accept_typed ()
+		if self.date == None:
+			gui_utils.show_error(self.window, self.calendar.why_not ())
+		return self.date != None
+
 	def view_document_clicked(self, widget):
+		if not self.has_date ():
+			return
 		comment = self.builder.get_object('entry3').get_text()
 		d = documenting.Setup(self.documents_store, self.contact_id, 
 								comment, self.date, self.document_type_id, 
@@ -154,6 +164,8 @@ class DocumentGUI:
 		d.view()
 
 	def post_document_clicked(self, widget):
+		if not self.has_date ():
+			return
 		comment = self.builder.get_object('entry3').get_text()
 		d = documenting.Setup( self.documents_store,  self.contact_id, 
 								comment, self.date, self.document_type_id, 
@@ -710,7 +722,7 @@ class DocumentGUI:
 		settings.GUI('document_types')
 
 	def new_document_clicked (self, widget):
-		if self.document_type == "":
+		if self.document_type == "" or not self.has_date ():
 			return
 		self.document_id = 0
 		self.documents_store.clear()
@@ -803,14 +815,13 @@ class DocumentGUI:
 		cursor = DB.cursor()
 		cursor.execute("SELECT "
 								"name, "
-								"dated_for, "
-								"format_date(dated_for) "
+								"dated_for "
 							"FROM documents WHERE id = %s",
 							(self.document_id,))
 		for row in cursor.fetchall():
 			self.document_name = row[0]
-			self.date = row[1]
-			self.builder.get_object('entry1').set_text(row[2])
+			self.calendar.show_date (row[1])
+			self.date = self.calendar.get_date()
 		self.builder.get_object('entry5').set_text(self.document_name)
 		cursor.execute("SELECT "
 								"di.id, "
@@ -903,19 +914,15 @@ class DocumentGUI:
 			self.delete_entry(None)
 
 	def calendar_day_selected (self, calendar):
-		day_text = calendar.get_text()
 		self.date = calendar.get_date()
-		self.builder.get_object('entry1').set_text(day_text)
+		if self.date == None or self.document_id == 0:
+			return
 		cursor = DB.cursor()
 		cursor.execute("UPDATE documents SET dated_for = %s "
 							"WHERE id = %s", (self.date, self.document_id))
 		cursor.close()
 		self.set_document_name ()
 		DB.commit()
-
-	def calendar_entry_icon_release (self, widget, icon, void):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
 
 	def clear_retailer_entry (self, menuitem):
 		selection = self.builder.get_object("treeview-selection")

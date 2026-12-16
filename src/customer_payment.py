@@ -64,6 +64,7 @@ class GUI:
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		self.calendar.set_today ()
 		self.date = self.calendar.get_date()
 		self.builder.get_object ('combobox1').set_active_id(str(customer_id))
@@ -136,7 +137,6 @@ class GUI:
 				invoice_id = row[0]
 				total = float(row[1])
 				date_created = row[2]
-				date_difference = self.date - date_created
 				discount_due_date = date_created + timedelta(pay_in_days)
 				cursor.execute("SELECT format_date(%s)", (discount_due_date,))
 				due_date_text = cursor.fetchone()[0]
@@ -436,13 +436,9 @@ class GUI:
 
 	def calendar_day_selected (self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(day_text)
-		self.populate_invoices ()
-
-	def calendar_entry_icon_released (self, widget, icon, event):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
+		if self.date != None: # what is due goes by the day it is paid
+			self.populate_invoices ()
+		self.check_amount_totals_validity ()
 
 	def account_combo_changed (self, combo):
 		self.check_amount_totals_validity ()
@@ -451,7 +447,7 @@ class GUI:
 		self.check_amount_totals_validity ()
 
 	def update_invoice_amounts_due (self):
-		if self.customer_id == None :
+		if self.customer_id == None or self.date == None:
 			return
 		cursor = DB.cursor()
 		cursor.execute("SELECT cash_only, discount_percent, pay_in_days, "
@@ -526,7 +522,7 @@ class GUI:
 		button = self.builder.get_object('button1')
 		button.set_sensitive (False)
 		if self.date == None:
-			button.set_label("No date selected")
+			button.set_label(self.calendar.why_not ())
 			return
 		if self.customer_id == None:
 			button.set_label("No contact selected")

@@ -36,6 +36,7 @@ class DoubleEntryTransactionGUI (Gtk.Builder):
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('entry1'))
 		self.date = None
 		self.account_store = self.get_object('account_store')
 		self.populate_stores()
@@ -78,7 +79,7 @@ class DoubleEntryTransactionGUI (Gtk.Builder):
 		post_button.set_sensitive(False)
 		description = self.get_object('entry2').get_text()
 		if self.date == None:
-			post_button.set_label ('No date selected')
+			post_button.set_label (self.calendar.why_not ())
 			return # no date selected
 		if description == '':
 			post_button.set_label ('No description')
@@ -239,13 +240,8 @@ class DoubleEntryTransactionGUI (Gtk.Builder):
 
 	def calendar_day_selected(self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('entry1').set_text(day_text)
 		self.check_if_all_requirements_valid ()
 
-	def calendar_entry_icon_released(self, entry, icon, event):
-		self.calendar.set_relative_to(entry)
-		self.calendar.show()
 
 
 

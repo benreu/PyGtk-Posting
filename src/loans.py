@@ -20,6 +20,7 @@ from dateutils import DateTimeCalendar
 from db import transactor
 from db_connection import DB
 from constants import ui_directory
+import gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/loans.ui"
@@ -40,9 +41,8 @@ class LoanGUI :
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		self.calendar.set_today()
-		entry = self.builder.get_object('entry1')
-		self.calendar.set_relative_to (entry)
 		
 		contact_completion = self.builder.get_object('contact_completion')
 		contact_completion.set_match_func(self.contact_match_func)
@@ -161,13 +161,8 @@ class LoanGUI :
 		return True
 
 	def day_selected (self, calendar):
-		text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(text)
 		self.date = calendar.get_date()
 
-	def date_entry_icon_release (self, entry, iconposition, event):
-		self.calendar.show()
-			
 	def description_entry_changed (self, entry):
 		self.description = entry.get_text()
 		self.builder.get_object('spinbutton1').set_sensitive(True)
@@ -193,6 +188,9 @@ class LoanGUI :
 			self.builder.get_object('button1').set_sensitive(True)
 
 	def save_clicked (self, button):
+		if self.date == None:
+			gui_utils.show_error(self.window, self.calendar.why_not ())
+			return
 		gl_entries_id = transactor.create_loan(self.date, self.amount, 
 												self.account, 
 												self.debit_account)

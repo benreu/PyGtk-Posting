@@ -46,6 +46,7 @@ class GUI:
 
 		self.calendar = DateTimeCalendar ()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		self.date = None
 		check_number = get_check_number(None)
 		self.builder.get_object('entry2').set_text(str(check_number))
@@ -485,7 +486,7 @@ class GUI:
 			self.builder.get_object('box14').set_sensitive(False)
 			return
 		if self.date == None:
-			error_label.set_label("No date selected")
+			error_label.set_label(self.calendar.why_not ())
 			self.builder.get_object('box11').set_sensitive(False)
 			self.builder.get_object('box14').set_sensitive(False)
 			return
@@ -502,7 +503,7 @@ class GUI:
 			button.set_label("No invoice selected")
 			return
 		if self.date == None:
-			button.set_label("No date selected")
+			button.set_label(self.calendar.why_not ())
 			return
 		if self.builder.get_object('entry5').get_text() == "":
 			button.set_label("No invoice name / number")
@@ -525,7 +526,7 @@ class GUI:
 			button.set_label("No invoice selected")
 			return
 		if self.date == None:
-			button.set_label("No date selected")
+			button.set_label(self.calendar.why_not ())
 			return
 		if self.builder.get_object('entry5').get_text() == "":
 			button.set_label("No invoice name / number")
@@ -538,15 +539,10 @@ class GUI:
 
 	def calendar_day_selected (self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(day_text)
 		self.check_cash_entries_valid ()
 		self.check_credit_card_entries_valid ()
 		self.check_cheque_entries_valid ()
 
-	def entry_icon_released (self, widget, icon, event):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
 
 
 

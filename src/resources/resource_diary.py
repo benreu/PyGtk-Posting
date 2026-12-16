@@ -38,8 +38,9 @@ class ResourceDiaryGUI:
 		textview = self.builder.get_object('textview1')
 		spell_check.add_checker_to_widget (textview)
 
-		self.calendar = DateTimeCalendar()
+		self.calendar = DateTimeCalendar(override = True) # nothing is posted
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		self.calendar.set_today()
 		
 		self.window = self.builder.get_object('window1')
@@ -70,7 +71,6 @@ class ResourceDiaryGUI:
 		date0 = tupl[0][1]
 		
 		self.builder.get_object('label1').set_label(date0)
-		self.builder.get_object('entry1').set_text(date0)
 		self.builder.get_object('textbuffer1').set_text(subject0)
 		
 		subject1 = tupl[1][0]
@@ -126,13 +126,10 @@ class ResourceDiaryGUI:
 		cursor.close()
 		DB.commit()
 
-	def entry_icon_release (self, entry, position, button):
-		self.calendar.set_relative_to (entry)
-		self.calendar.show()
-
 	def calendar_day_selected (self, calendar):
+		if calendar.get_date () == None:
+			return # the pages stay at the day they are headed with
 		self.day = calendar.get_date ()
-		text = calendar.get_user_text ()
 		self.add_day_info ()
 
 		

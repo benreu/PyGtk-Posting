@@ -48,6 +48,7 @@ class MiscellaneousRevenueGUI:
 		self.contact_id = None
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.day_selected)
+		self.calendar.attach (self.builder.get_object('entry4'))
 		self.date = None
 		self.populate_contacts ()
 
@@ -115,7 +116,7 @@ class MiscellaneousRevenueGUI:
 			label.set_label('No contact selected')
 			return
 		if self.date == None:
-			label.set_label('No date selected')
+			label.set_label(self.calendar.why_not ())
 			return
 		total = Decimal('0.00')
 		model = self.builder.get_object('revenue_store')
@@ -230,22 +231,15 @@ class MiscellaneousRevenueGUI:
 	def clear_widgets (self):
 		self.builder.get_object('combobox1').get_child().set_text('')
 		self.contact_id = None
-		self.builder.get_object('entry4').set_text('')
-		self.date = None
+		self.calendar.set_date (None)
 		self.builder.get_object('spinbutton1').set_value(0)
 		self.builder.get_object('revenue_store').clear()
 		self.builder.get_object('entry5').set_text('')
 		self.payment_method.reset()
 		self.check_if_all_entries_valid()
 
-	def date_entry_icon_release (self, entry, icon, event):
-		self.calendar.set_relative_to(entry)
-		self.calendar.show()
-
 	def day_selected (self, calendar):
 		self.date = calendar.get_date()
-		date_text = calendar.get_text()
-		self.builder.get_object('entry4').set_text(date_text)
 		self.check_if_all_entries_valid ()
 
 	def revenue_account_combo_changed (self, cellrenderercombo, path, treeiter):

@@ -429,9 +429,6 @@
                               <object class="GtkEntry" id="entry1">
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
-                                <property name="editable">False</property>
-                                <property name="primary_icon_stock">gtk-find</property>
-                                <signal name="icon-release" handler="born_entry_icon_released" swapped="no"/>
                               </object>
                               <packing>
                                 <property name="left_attach">1</property>
@@ -442,9 +439,6 @@
                               <object class="GtkEntry" id="entry3">
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
-                                <property name="editable">False</property>
-                                <property name="primary_icon_stock">gtk-find</property>
-                                <signal name="icon-release" handler="on_payroll_since_entry_icon_released" swapped="no"/>
                               </object>
                               <packing>
                                 <property name="left_attach">3</property>

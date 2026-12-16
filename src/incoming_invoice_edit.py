@@ -58,6 +58,7 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('entry2'))
 		self.date = None
 
 		self.invoice_id = invoice_id
@@ -297,7 +298,7 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			payment_button.set_label('No service provider')
 			return # no service provider selected
 		if self.date == None:
-			payment_button.set_label('No date selected')
+			payment_button.set_label(self.calendar.why_not ())
 			return
 		# a 0.00 amount is allowed here; save_edits_clicked asks to confirm it
 		invoice_amount = amount_so_far(self.get_object('spinbutton1').get_text())
@@ -452,13 +453,7 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 
 	def calendar_day_selected (self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('entry2').set_text(day_text)
 		self.check_if_all_entries_valid ()
-
-	def calendar_entry_icon_released (self, widget, icon, event):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
 
 	def attach_button_clicked (self, button):
 		import pdf_attachment

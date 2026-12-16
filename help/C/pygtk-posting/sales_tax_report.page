@@ -17,7 +17,8 @@
   <p><guiseq><gui>Reports</gui><gui>Sales tax collected</gui></guiseq> adds up
   the tax on posted invoices between the <gui>Start date</gui> and <gui>End
   date</gui>, for each <link xref="tax_rates">tax rate</link>, with the sales
-  it was charged on. Click the icon in each date to choose it. <gui>Total Tax
+  it was charged on. Type each date or <link xref="dates">choose</link> it.
+  <gui>Total Tax
   :</gui> and <gui>Total Sales :</gui> are below the list: what to report on
   your sales tax return.</p>
 

@@ -33,10 +33,12 @@ class FiscalYearGUI:
 
 		self.start_calendar = DateTimeCalendar(True)
 		self.start_calendar.connect('day-selected', self.start_day_selected)
+		self.start_calendar.attach (self.builder.get_object('entry2'))
 		self.start_calendar.set_today()
 
 		self.end_calendar = DateTimeCalendar(True)
 		self.end_calendar.connect('day-selected', self.end_day_selected)
+		self.end_calendar.attach (self.builder.get_object('entry3'))
 		self.end_calendar.set_date(datetime.today() + timedelta(days=365))
 
 		self.fiscal_year_store = self.builder.get_object('fiscal_year_store')
@@ -102,22 +104,9 @@ class FiscalYearGUI:
 			
 	def start_day_selected (self, calendar):
 		self.start_date = calendar.get_datetime()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry2').set_text(day_text)
 
 	def end_day_selected (self, calendar):
 		self.end_date = calendar.get_datetime()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry3').set_text(day_text)
-
-	def start_date_icon_released (self, entry, position, event):
-		self.start_calendar.set_relative_to (entry)
-		#self.start_calendar.set_position (Gtk.PositionType.TOP)
-		self.start_calendar.show()
-
-	def end_date_icon_released (self, entry, position, event):
-		self.end_calendar.set_relative_to (entry)
-		self.end_calendar.show()
 
 	def fiscal_year_name_entry_changed (self, entry):
 		if entry.get_text() != '':

@@ -23,8 +23,8 @@
   <steps>
     <item><p>Choose the <gui>Credit Card</gui>. Its <gui>Balance</gui> is
     shown, and every charge not yet reconciled is listed.</p></item>
-    <item><p>Click the icon in the date box and choose the statement's closing
-    date.</p></item>
+    <item><p>Type or <link xref="dates">choose</link> the statement's closing
+    date in the date box.</p></item>
     <item><p>Add any interest, fees or rewards the statement shows, and the
     payment, as below.</p></item>
     <item><p>Check <gui>R</gui> on each charge on the statement. The window

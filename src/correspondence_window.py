@@ -83,12 +83,12 @@ class CorrespondenceGUI (Gtk.Builder):
 
 		# override = True because these are a reporting cut, not a posting
 		# date. Without it DateTimeCalendar refuses any date outside an active
-		# fiscal year and re-pops itself every two seconds, which for a
-		# company whose fiscal years stop short of today is every date
+		# fiscal year, which for a company whose fiscal years stop short of
+		# today is every date
 		self.start_calendar = DateTimeCalendar(override = True)
-		self.start_calendar.set_relative_to(self.get_object('start_entry'))
+		self.start_calendar.attach (self.get_object('start_entry'))
 		self.end_calendar = DateTimeCalendar(override = True)
-		self.end_calendar.set_relative_to(self.get_object('end_entry'))
+		self.end_calendar.attach (self.get_object('end_entry'))
 		self.start_calendar.connect('day-selected', self.start_date_selected)
 		self.end_calendar.connect('day-selected', self.end_date_selected)
 
@@ -219,19 +219,11 @@ class CorrespondenceGUI (Gtk.Builder):
 
 	############################## the dates
 
-	def start_icon_released (self, entry, icon, event):
-		self.start_calendar.show()
-
-	def end_icon_released (self, entry, icon, event):
-		self.end_calendar.show()
-
 	def start_date_selected (self, calendar):
-		self.get_object('start_entry').set_text(calendar.get_text())
 		if self.loading == False:
 			self.populate_messages()
 
 	def end_date_selected (self, calendar):
-		self.get_object('end_entry').set_text(calendar.get_text())
 		if self.loading == False:
 			self.populate_messages()
 
@@ -267,6 +259,11 @@ class CorrespondenceGUI (Gtk.Builder):
 		selected = self.message_id
 		treeview.set_model(None)
 		self.message_store.clear()
+		for calendar in (self.start_calendar, self.end_calendar):
+			if calendar.get_date() == None:
+				treeview.set_model(self.get_object('message_sort'))
+				self.get_object('status_label').set_label(calendar.why_not ())
+				return
 		cursor = DB.cursor()
 		# COALESCE because date_sent is nullable: a row whose message carried
 		# no usable Date still belongs somewhere, and when it was recorded is
@@ -275,7 +272,7 @@ class CorrespondenceGUI (Gtk.Builder):
 		where = ["COALESCE(m.date_sent, m.date_inserted)::date >= %s"]
 		args = [self.start_calendar.get_date()]
 		end = self.end_calendar.get_date()
-		if end != None and end < date.today():
+		if end < date.today():
 			where.append("COALESCE(m.date_sent, m.date_inserted)::date <= %s")
 			args.append(end)
 		# an end date of today means up to now, and is left off the query

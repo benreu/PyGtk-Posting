@@ -89,17 +89,17 @@ class ResourceManagementGUI:
 		textview = self.builder.get_object('textview1')
 		spell_check.add_checker_to_widget (textview)
 
-		self.dated_for_calendar = DateTimeCalendar()
+		# something to be done next year has a date before that year is opened
+		self.dated_for_calendar = DateTimeCalendar(override = True)
 		no_date_button = self.builder.get_object('button5')
 		self.dated_for_calendar.pack_start(no_date_button)
 		treeview = self.builder.get_object('treeview1')
 		self.dated_for_calendar.set_relative_to(treeview)
 		self.dated_for_calendar.connect('day-selected', self.dated_for_calendar_day_selected )
 		
-		self.older_than_calendar = DateTimeCalendar()
+		self.older_than_calendar = DateTimeCalendar(override = True)
 		self.older_than_calendar.connect('day-selected', self.older_than_date_selected )
-		entry = self.builder.get_object('entry1')
-		self.older_than_calendar.set_relative_to(entry)
+		self.older_than_calendar.attach (self.builder.get_object('entry1'))
 
 		if id_ != None:
 			selection = self.builder.get_object('treeview-selection1')
@@ -457,7 +457,7 @@ class ResourceManagementGUI:
 		cursor.execute("SELECT COALESCE(dated_for, CURRENT_DATE) "
 							"FROM resources WHERE id = %s", (row_id,))
 		for row in cursor.fetchall():
-			self.dated_for_calendar.set_datetime(row[0])
+			self.dated_for_calendar.show_date (row[0])
 		cursor.close()
 		GLib.idle_add(self.dated_for_calendar.show) # this hides the entry
 		DB.rollback()
@@ -615,13 +615,7 @@ class ResourceManagementGUI:
 			else:
 				self.time_clock.present()
 
-	def older_than_entry_icon_released (self, entry, icon, event):
-		self.older_than_calendar.set_relative_to(entry)
-		self.older_than_calendar.show()
-
 	def older_than_date_selected (self, calendar):
-		date_text = calendar.get_text ()
-		self.builder.get_object('entry1').set_text(date_text)
 		self.older_than_date = calendar.get_date()
 		if self.older_than_date == None:
 			self.older_than_date = datetime.today()

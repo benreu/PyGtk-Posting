@@ -1,0 +1,75 @@
+<page xmlns="http://projectmallard.org/1.0/"
+      type="topic"
+      id="dates">
+
+  <info>
+  <link type="guide" xref="index#basics"/>
+  <link type="seealso" xref="fiscal_years"/>
+  <desc>Type a date or choose it from the calendar, and what red and amber
+  mean.</desc>
+    <credit type="author">
+      <name>Reuben Rissler</name>
+      <email>pygtk.posting@gmail.com</email>
+    </credit>
+  </info>
+
+  <title>Dates</title>
+
+  <p>Type a date into any date box and press <key>Enter</key>, or just go on
+  to the next box. It is rewritten the way your company writes dates, so you
+  can see how it was understood.</p>
+
+  <terms>
+    <item><title><input>12/15/26</input>, <input>12-15-2026</input>,
+    <input>121526</input></title>
+    <p>The month comes first, unless the date format in <link
+    xref="settings"/> puts the day first. Then type
+    <input>15/12/26</input>.</p></item>
+    <item><title><input>12/15</input></title>
+    <p>Without a year it is the nearest such day: in December,
+    <input>1/5</input> is next month.</p></item>
+    <item><title><input>Dec 15 2026</input>, <input>15 December</input></title>
+    <p>The month can be a word, in either order.</p></item>
+    <item><title><input>2026-12-15</input></title>
+    <p>The year can come first, then the month and the day.</p></item>
+  </terms>
+
+  <p>The calendar icon at the left of the box opens a calendar. Click a day to
+  choose it, and the calendar closes. The arrows beside the month and the year
+  only turn the pages; the date stays as it was until you click a day.</p>
+
+  <section id="colors">
+  <title>Red and amber</title>
+  <p>Rest the pointer on a colored box to read what it says about the
+  date.</p>
+  <terms>
+    <item><title>Red</title>
+    <p>The date cannot be used, and nothing can be posted with it. What you
+    typed stays in the box, to be corrected. It is not a date, such as
+    <input>2/30/26</input>, or the books are not open on that day, or the
+    window has a reason of its own.</p></item>
+    <item><title>Amber</title>
+    <p>The date is accepted, but it is not in the current fiscal year. Look at
+    the year once more before you post.</p></item>
+  </terms>
+  </section>
+
+  <section id="fiscal">
+  <title>Dates and fiscal years</title>
+  <p>A date for something that goes into the books has to be in an active
+  <link xref="fiscal_years">fiscal year</link>:</p>
+  <list>
+    <item><p><gui>Fiscal year 2017 is closed</gui>: its <gui>Active</gui> box
+    is unchecked.</p></item>
+    <item><p><gui>No fiscal year covers</gui> the date: the year has not been
+    created yet. Create it before the first day of the new year, or
+    that day's date is refused.</p></item>
+  </list>
+  <p>After opening or creating the year, press <key>Enter</key> in the red box
+  to have the date checked again.</p>
+  <p>Windows that post nothing take any date: reports, statements, the bank's
+  closing date, documents, correspondence, serial numbers, employees, and
+  everything under <gui>Resources</gui>.</p>
+  </section>
+
+</page>

@@ -47,6 +47,10 @@ class FakeDB:
 		self.execute("SAVEPOINT test_sp")
 	def rollback(self):
 		self.execute("ROLLBACK TO SAVEPOINT test_sp")
+	def in_transaction(self):
+		'''never, as far as the application can tell: one is always open here,
+		and what a test has not committed an application rollback drops'''
+		return False
 	def real_rollback(self):
 		self.conn.rollback()
 		self.execute("SAVEPOINT test_sp")
@@ -646,6 +650,15 @@ class DBTestCase(unittest.TestCase):
 			# still only a savepoint release, so nothing reaches the database:
 			# tearDown's real_rollback () discards the DDL with everything else
 			self.DB.commit()
+		# a window that posts refuses a day no open fiscal year has, and the copy
+		# is not given a new year on January 1st
+		self.cursor.execute("INSERT INTO fiscal_years "
+								"(name, start_date, end_date, active) "
+							"SELECT 'Tests', CURRENT_DATE - 1, CURRENT_DATE + 1, True "
+							"WHERE NOT EXISTS (SELECT 1 FROM fiscal_years "
+								"WHERE active AND CURRENT_DATE "
+									"BETWEEN start_date AND end_date)")
+		self.DB.commit()
 
 	def tearDown(self):
 		if _conn is not None:

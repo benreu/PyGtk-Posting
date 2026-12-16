@@ -21,6 +21,7 @@ from datetime import datetime
 import customer_payment, statementing
 from db_connection import DB
 from constants import ui_directory
+import gui_utils
 import user_manual
 from dateutils import DateTimeCalendar
 
@@ -40,10 +41,9 @@ class GUI (Gtk.Builder):
 		customer_completion = self.get_object('customer_completion')
 		customer_completion.set_match_func(self.customer_match_func)
 		
-		self.calendar = DateTimeCalendar()
-		self.calendar.connect('day-selected-double-click', 
-								self.calendar_day_selected)
-		self.calendar.set_relative_to(self.get_object('entry1'))
+		self.calendar = DateTimeCalendar(override = True) # nothing is posted
+		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('entry1'))
 		self.statement_end_date = None
 				
 		self.window = self.get_object('window1')
@@ -54,7 +54,15 @@ class GUI (Gtk.Builder):
 	def destroy (self, widget):
 		pass
 
+	def has_date (self):
+		"a statement is made up to a day"
+		if self.statement_end_date == None:
+			gui_utils.show_error(self.window, self.calendar.why_not ())
+		return self.statement_end_date != None
+
 	def finish_statement_clicked (self, button):
+		if not self.has_date ():
+			return
 		dialog = self.get_object('dialog1')
 		response = dialog.run()
 		if response == Gtk.ResponseType.ACCEPT:
@@ -73,6 +81,8 @@ class GUI (Gtk.Builder):
 		customer_payment.GUI(customer_id = self.customer_id )
 
 	def print_statement_clicked(self, button):
+		if not self.has_date ():
+			return
 		statement = statementing.Setup( self.statement_store, 
 										self.customer_id,
 										self.customer_unformatted_total,
@@ -83,6 +93,8 @@ class GUI (Gtk.Builder):
 		self.get_object('combobox-entry').set_text("")
 
 	def view_statement_clicked (self, button):
+		if not self.has_date ():
+			return
 		statement = statementing.Setup( self.statement_store, 
 										self.customer_id, 
 										self.customer_unformatted_total,
@@ -163,6 +175,7 @@ class GUI (Gtk.Builder):
 
 	def refresh(self):
 		if self.statement_end_date == None:
+			self.statement_store.clear()
 			return
 		self.customer_combobox_populate ()
 		self.get_object('customer_combobox').set_active_id(self.customer_id)
@@ -261,12 +274,8 @@ class GUI (Gtk.Builder):
 
 	def calendar_day_selected (self, calendar):
 		self.statement_end_date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('entry1').set_text(day_text)
 		GLib.idle_add(self.refresh)
 
-	def calendar_icon_release (self, widget, icon, event):
-		self.calendar.show()
 
 
 

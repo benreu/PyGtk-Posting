@@ -22,9 +22,9 @@
   <gui>Print statements</gui> in the main window's to-do list.</p>
 
   <steps>
-    <item><p>In the calendar beside <gui>Statement to Date</gui>, double click
-    the last day the statements cover, usually the last day of the
-    month.</p></item>
+    <item><p>The calendar opens with the window. Click the last day the
+    statements cover, usually the last day of the month, or type it into
+    <gui>Statement to Date</gui>; see <link xref="dates"/>.</p></item>
     <item><p>Choose a customer. Only customers whose account is not at zero
     are listed. The window shows their balance on the statement date and
     their whole account balance today.</p></item>

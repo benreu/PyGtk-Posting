@@ -42,6 +42,7 @@ class ShippingInfoGUI(Gtk.Builder):
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('entry2'))
 		self.date = None
 		self.posted_answers = dict() # invoice id: bill the freight to it or not
 
@@ -264,6 +265,10 @@ class ShippingInfoGUI(Gtk.Builder):
 		return result == Gtk.ResponseType.YES
 
 	def incoming_invoice_clicked (self, button):
+		if self.date == None:
+			# the shipment is saved after the payment is, too late to find out
+			self.show_message (self.calendar.why_not ())
+			return
 		if not self.incoming_invoice:
 			import incoming_invoice
 			self.incoming_invoice = incoming_invoice.IncomingInvoiceGUI()
@@ -394,13 +399,8 @@ class ShippingInfoGUI(Gtk.Builder):
 
 	def calendar_day_selected (self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('entry2').set_text(day_text)
-		self.get_object('contact_combo').set_sensitive(True)
-
-	def calendar_entry_icon_released (self, widget, icon, event):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
+		if self.date != None:
+			self.get_object('contact_combo').set_sensitive(True)
 
 	def show_message (self, message):
 		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,

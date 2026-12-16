@@ -51,6 +51,7 @@ class CreditCardStatementGUI:
 		self.date = None
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry4'))
 
 		self.populate_accounts_combo ()
 				
@@ -166,8 +167,7 @@ class CreditCardStatementGUI:
 		cursor.close()
 		DB.commit()
 		self.populate_statement_treeview ()
-		self.date = None
-		self.builder.get_object('entry4').set_text('')
+		self.calendar.set_date (None)
 		self.builder.get_object('button5').set_label("Reconcile - no date selected")
 		self.builder.get_object('button5').set_sensitive(False)
 
@@ -283,7 +283,8 @@ class CreditCardStatementGUI:
 			button.set_label("No card selected")
 			return
 		if self.date == None:
-			button.set_label("No reconcile date")
+			button.set_label(self.calendar.problem and self.calendar.why_not ()
+								or "No reconcile date")
 			return
 		self.builder.get_object('combobox1').set_sensitive(True)
 		self.builder.get_object('spinbutton2').set_sensitive(True)
@@ -324,7 +325,15 @@ class CreditCardStatementGUI:
 		self.fees_rewards_account = account
 		self.builder.get_object('button1').set_sensitive(True)
 		
+	def has_date (self):
+		"what the statement adds to the ledger is dated with the statement"
+		if self.date == None:
+			self.show_error_dialog(self.calendar.why_not ())
+		return self.date != None
+
 	def save_fee_reward_clicked (self, button):
+		if not self.has_date ():
+			return
 		description = self.builder.get_object('combobox-entry').get_text()
 		if self.fees_rewards_type == 3:
 			transactor.credit_card_fee_reward(self.date, 
@@ -358,6 +367,8 @@ class CreditCardStatementGUI:
 		self.builder.get_object('button2').set_sensitive(True)
 
 	def save_payment(self, widget):
+		if not self.has_date ():
+			return
 		transaction_number = self.builder.get_object('entry3').get_text()
 		transactor.bank_to_credit_card_transfer(self.bank_account, 
 											self.credit_card_account, 
@@ -404,13 +415,7 @@ class CreditCardStatementGUI:
 
 	def calendar_day_selected (self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry4').set_text(day_text)
 		self.check_widget_validity()
-
-	def calendar_entry_icon_released (self, widget, icon, event):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
 
 	def show_error_dialog (self, error):
 		dialog = Gtk.MessageDialog(	message_type = Gtk.MessageType.ERROR,

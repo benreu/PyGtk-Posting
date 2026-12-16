@@ -51,13 +51,13 @@ class TrialBalanceGUI (Gtk.Builder):
 
 		# override = True because a trial balance date is a reporting cut, not a
 		# posting date. Without it DateTimeCalendar refuses any date outside an
-		# active fiscal year and re-pops itself every two seconds, which for a
-		# company whose fiscal years stop short of today is every date
+		# active fiscal year, which for a company whose fiscal years stop short
+		# of today is every date
 		self.start_calendar = DateTimeCalendar(override = True)
-		self.start_calendar.set_relative_to(self.get_object('start_date_entry'))
+		self.start_calendar.attach (self.get_object('start_date_entry'))
 		self.start_calendar.connect('day-selected', self.start_date_selected)
 		self.end_calendar = DateTimeCalendar(override = True)
-		self.end_calendar.set_relative_to(self.get_object('end_date_entry'))
+		self.end_calendar.attach (self.get_object('end_date_entry'))
 		self.end_calendar.connect('day-selected', self.end_date_selected)
 
 		# before the set_date calls below: they reach the date handlers, which
@@ -100,14 +100,12 @@ class TrialBalanceGUI (Gtk.Builder):
 	def start_date_selected (self, calendar):
 		self.start_date = calendar.get_date()
 		self.start_text = calendar.get_text()
-		self.get_object('start_date_entry').set_text(self.start_text)
 		if self.loading == False:
 			self.populate_trial_balance ()
 
 	def end_date_selected (self, calendar):
 		self.end_date = calendar.get_date()
 		self.end_text = calendar.get_text()
-		self.get_object('end_date_entry').set_text(self.end_text)
 		if self.loading == False:
 			self.populate_trial_balance ()
 
@@ -118,8 +116,12 @@ class TrialBalanceGUI (Gtk.Builder):
 		self.show_rows () # from the cache: hiding a row is not a different query
 
 	def populate_trial_balance (self):
-		if self.start_date == None or self.end_date == None:
-			return
+		for calendar in (self.start_calendar, self.end_calendar):
+			if calendar.get_date() == None:
+				self.store.clear()
+				self.clear_totals ()
+				self.set_status(calendar.why_not (), error = True)
+				return
 		if self.start_date > self.end_date:
 			self.store.clear()
 			self.clear_totals ()
@@ -239,9 +241,3 @@ class TrialBalanceGUI (Gtk.Builder):
 		treeview = self.get_object('trial_balance_treeview')
 		from reports import report_hub
 		report_hub.ReportHubGUI(treeview)
-
-	def start_date_icon_released (self, entry, icon, event):
-		self.start_calendar.show()
-
-	def end_date_icon_released (self, entry, icon, event):
-		self.end_calendar.show()

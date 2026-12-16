@@ -20,7 +20,7 @@
   this time last year. Type into a day's box; it is saved as you type.</p>
 
   <p><gui>Previous day</gui> and <gui>Next day</gui> step through the days, or
-  click the icon in the date box to choose one. To find an entry by its words,
-  use <link xref="resource_search"/>.</p>
+  type one into the date box or <link xref="dates">choose</link> it there. To
+  find an entry by its words, use <link xref="resource_search"/>.</p>
 
 </page>

@@ -31,6 +31,7 @@ UI_FILE = ui_directory + "/credit_memo.ui"
 
 class CreditMemoGUI:
 	credit_memo_template = None
+	credit_memo_id = None # until a customer is chosen
 	def __init__(self):
 		self.builder = Gtk.Builder()
 		self.builder.add_from_file(UI_FILE)
@@ -52,6 +53,7 @@ class CreditMemoGUI:
 		
 		self.date_calendar = DateTimeCalendar()
 		self.date_calendar.connect('day-selected', self.day_selected )
+		self.date_calendar.attach (self.builder.get_object('entry1'))
 		
 		product_completion = self.builder.get_object('product_completion')
 		product_completion.set_match_func(self.product_match_func)
@@ -340,13 +342,15 @@ class CreditMemoGUI:
 			subtotal = row[2]
 			tax = row[3]
 			total = row[4]
-			self.date = row[5] 
 			comments = row[6]
 			self.builder.get_object('address_entry').set_text(address)
 			self.builder.get_object('subtotal_entry').set_text(subtotal)
 			self.builder.get_object('tax_entry').set_text(tax)
 			self.builder.get_object('total_entry').set_text(total)
-			self.date_calendar.set_date (self.date)
+			# only shown: a saved memo dated in a year that has been closed since
+			# keeps its date until somebody changes it, but is not posted on it
+			self.date_calendar.show_date (row[5])
+			self.date = self.date_calendar.get_date()
 			self.builder.get_object('comments_buffer').set_text(comments)
 		cursor.close()
 		self.populate_credit_memo ()
@@ -424,6 +428,8 @@ class CreditMemoGUI:
 
 	def return_day_selected (self, calendar):
 		date = calendar.get_date()
+		if date == None:
+			return # the calendar stays open and says why
 		_iter = self.credit_items_store.get_iter(self.path)
 		row_id = self.credit_items_store[_iter][0]
 		cursor = DB.cursor()
@@ -439,16 +445,11 @@ class CreditMemoGUI:
 			self.credit_items_store[_iter][10] = str(date)
 			self.credit_items_store[_iter][11] = date_formatted
 		cursor.close()
-
-	def date_entry_icon_released (self, entry, icon, position):
-		self.date_calendar.set_relative_to(entry)
-		self.date_calendar.show_all()
+		DB.commit()
 
 	def day_selected (self, calendar):
 		self.date = calendar.get_date()
-		text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(text)
-		if self.credit_memo_id:
+		if self.credit_memo_id and self.date != None:
 			cursor = DB.cursor()
 			cursor.execute("UPDATE credit_memos "
 								"SET dated_for = %s "
@@ -460,7 +461,7 @@ class CreditMemoGUI:
 	def date_returned_editing_started (self, renderer, entry, path):
 		self.path = path
 		current_date = self.credit_items_store[path][10]
-		self.date_returned_calendar.set_date(current_date)
+		self.date_returned_calendar.show_date(current_date)
 		GLib.idle_add(self.date_returned_calendar.show_all)
 		entry.destroy()
 
@@ -480,7 +481,8 @@ class CreditMemoGUI:
 							"date_returned, "
 							"credit_memo_id) "
 						"VALUES "
-							"(%s, %s, %s, %s, %s, %s) RETURNING id", 
+							"(%s, %s, %s, %s, COALESCE(%s, CURRENT_DATE), %s) "
+						"RETURNING id", 
 						(qty, 
 						invoice_item_id, 
 						price, 
@@ -573,7 +575,18 @@ class CreditMemoGUI:
 			cursor.close()
 			DB.commit()
 
+	def has_date (self):
+		'''the memo is printed and posted with the date that is saved, so not
+		while the entry says something else'''
+		self.date_calendar.accept_typed ()
+		if self.date_calendar.get_date() == None:
+			self.show_message (self.date_calendar.problem or 'No date selected')
+			return False
+		return True
+
 	def post_credit_memo_clicked (self, button):
+		if not self.has_date ():
+			return
 		import credit_memo_template as cmt
 		self.credit_memo_template = cmt.Setup(
 												self.credit_items_store,
@@ -610,6 +623,8 @@ class CreditMemoGUI:
 		self.window.destroy()
 
 	def view_document_activated (self, button):
+		if not self.has_date ():
+			return
 		if not self.credit_memo_template:
 			import credit_memo_template as cmt
 			self.credit_memo_template = cmt.Setup(

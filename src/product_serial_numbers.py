@@ -24,6 +24,7 @@ import barcode_generator, zebra, admin_utils
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
 import open_file
+import gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/product_serial_numbers.ui"
@@ -62,8 +63,10 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 		self.populate_serial_number_history()
 		self.populate_printers()
 		DB.rollback()
-		self.calendar = DateTimeCalendar()
+		self.calendar = DateTimeCalendar(override = True) # nothing is posted
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('entry3'))
+		self.calendar.attach (self.get_object('entry4'))
 		self.calendar.set_today()
 		
 		self.window = self.get_object('window1')
@@ -109,9 +112,6 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 
 	def calendar_day_selected (self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('entry3').set_text(day_text)
-		self.get_object('entry4').set_text(day_text)
 		
 	def product_match_func(self, completion, key, tree_iter):
 		split_search_text = key.split()
@@ -283,7 +283,15 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 		window = self.get_object('add_event_window')
 		window.show_all()
 
+	def has_date (self, window):
+		if self.date == None:
+			gui_utils.show_error(self.get_object(window),
+									self.calendar.why_not ())
+		return self.date != None
+
 	def add_event_clicked (self, button):
+		if not self.has_date ('add_event_window'):
+			return
 		serial_number = self.get_object('entry2').get_text()
 		buf = self.get_object('textbuffer1')
 		start_iter = buf.get_start_iter()
@@ -322,6 +330,8 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 		self.get_object('add_serial_number_window').show_all()
 
 	def add_serial_number_clicked (self, button):
+		if not self.has_date ('add_serial_number_window'):
+			return
 		serial_number = self.get_object('entry2').get_text()
 		cursor = DB.cursor()
 		try:
@@ -348,10 +358,6 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 
 	def refresh_clicked (self, button):
 		self.populate_serial_number_history ()
-
-	def date_entry_icon_released (self, entry, icon, event):
-		self.calendar.set_relative_to (entry)
-		self.calendar.show()
 
 	def event_product_match_selected(self, completion, model, iter_):
 		product_id = model[iter_][0]

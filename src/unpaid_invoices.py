@@ -42,9 +42,6 @@ class GUI (Gtk.Builder):
 		self.window.show_all()
 		self.populate_unpaid_invoices()
 
-		self.date_calendar = DateTimeCalendar()
-		self.date_calendar.connect("day-selected", self.date_selected)
-
 		broadcaster.connect("invoices_changed", self.invoices_changed)
 		broadcaster.connect("reconnected", self.reconnected)
 
@@ -334,15 +331,13 @@ class GUI (Gtk.Builder):
 		window.hide()
 		return True
 
-	def date_entry_icon_released (self, entry, icon, position):
-		self.date_calendar.set_relative_to(entry)
-		self.date_calendar.show_all()
-
 	def date_selected (self, calendar):
 		self.date = calendar.get_date()
-		self.cancel_confirm_button.set_sensitive(True)
-		self.cancel_confirm_button.set_label("Yes, cancel invoice")
-		self.cancel_entry.set_text(calendar.get_text())
+		self.cancel_confirm_button.set_sensitive(self.date != None)
+		if self.date == None:
+			self.cancel_confirm_button.set_label(calendar.why_not ())
+		else:
+			self.cancel_confirm_button.set_label("Yes, cancel invoice")
 
 	def cancel_dialog (self, widget):
 		cancel_window = Gtk.Window()
@@ -359,9 +354,9 @@ class GUI (Gtk.Builder):
 		date_box = Gtk.Box(spacing=6)
 		date_label = Gtk.Label(label="Date ")
 		date_entry = Gtk.Entry()
-		date_entry.set_editable(False)
-		date_entry.set_icon_from_stock(Gtk.EntryIconPosition.PRIMARY, "gtk-find")
-		date_entry.connect("icon-release", self.date_entry_icon_released)
+		calendar = DateTimeCalendar()
+		calendar.connect("day-selected", self.date_selected)
+		calendar.attach (date_entry)
 		date_box.pack_start(date_label, False, False, 0)
 		date_box.pack_start(date_entry, False, False, 0)
 		vbox.pack_start(date_box, False, False, 0)
@@ -381,7 +376,6 @@ class GUI (Gtk.Builder):
 		button_box.pack_end(yes_button, False, False, 0)
 		vbox.pack_start(button_box, False, False, 0)
 
-		self.cancel_entry = date_entry
 		self.cancel_confirm_button = yes_button
 
 		def on_no_clicked(_):

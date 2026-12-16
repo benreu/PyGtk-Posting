@@ -78,9 +78,6 @@
               <object class="GtkEntry" id="entry1">
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
-                <property name="editable">False</property>
-                <property name="primary_icon_stock">gtk-find</property>
-                <signal name="icon-release" handler="start_icon_clicked" swapped="no"/>
               </object>
               <packing>
                 <property name="left_attach">1</property>
@@ -91,9 +88,6 @@
               <object class="GtkEntry" id="entry2">
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
-                <property name="editable">False</property>
-                <property name="primary_icon_stock">gtk-find</property>
-                <signal name="icon-release" handler="end_icon_clicked" swapped="no"/>
               </object>
               <packing>
                 <property name="left_attach">1</property>

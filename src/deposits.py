@@ -36,6 +36,7 @@ class GUI:
 
 		self.date_calendar = DateTimeCalendar()
 		self.date_calendar.connect('day-selected', self.day_selected)
+		self.date_calendar.attach (self.builder.get_object('entry3'))
 		self.date = None
 		self.deposit_amount = 0.00
 		
@@ -54,14 +55,8 @@ class GUI:
 	def focus (self, window, event):
 		self.populate_deposit_store ()
 
-	def date_entry_icon_released (self, entry, icon, event):
-		self.date_calendar.set_relative_to (entry)
-		self.date_calendar.show()
-
 	def day_selected (self, calendar):
 		self.date = calendar.get_date ()
-		day_text = calendar.get_text ()
-		self.builder.get_object('entry3').set_text(day_text)
 		self.check_if_all_entries_valid ()
 
 	def populate_deposit_store(self):
@@ -135,7 +130,7 @@ class GUI:
 		cash_account = self.builder.get_object('combobox1').get_active()
 		cash_amount = self.builder.get_object('spinbutton1').get_value()
 		if self.date == None:
-			label.set_label('No date selected')
+			label.set_label(self.date_calendar.why_not ())
 			return
 		if cash_amount == 0.00 and cash_account > -1:
 			label.set_label('Cash amount is 0.00')

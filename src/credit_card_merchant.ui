@@ -95,8 +95,6 @@
                   <object class="GtkEntry" id="entry1">
                     <property name="visible">True</property>
                     <property name="can_focus">True</property>
-                    <property name="primary_icon_stock">gtk-find</property>
-                    <signal name="icon-release" handler="calendar_entry_icon_released" swapped="no"/>
                   </object>
                   <packing>
                     <property name="expand">False</property>

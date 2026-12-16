@@ -120,10 +120,10 @@ class InvoiceGUI:
 		self.populate_product_store ()
 		self.builder.get_object('location_combo').set_active(0)
 
-		self.calendar = DateTimeCalendar()
+		self.calendar = DateTimeCalendar(override = not date_editable)
 		if date_editable:
 			self.calendar.connect('day-selected', self.calendar_day_selected)
-			self.calendar.set_relative_to(self.builder.get_object('date_entry'))
+			self.calendar.attach (self.builder.get_object('date_entry'))
 		self.datetime = datetime.today()
 
 		if invoice_id != None:  # edit an existing invoice; put all the existing items in the liststore
@@ -737,6 +737,16 @@ class InvoiceGUI:
 			return False
 		return True
 
+	def invoice_has_date (self):
+		'''the menu leaves what was typed in the date entry unread, and a date that
+		can not be used leaves the invoice without one'''
+		self.calendar.accept_typed ()
+		if self.datetime == None:
+			self.show_error_dialog (self.calendar.problem or
+									"Choose a date for the invoice first.")
+			return False
+		return True
+
 	def live_comment (self):
 		'''the comment as it is typed, not as invoices.comments has it: the save
 		waits on a 500ms typing pause, so the column can be a sentence behind'''
@@ -757,21 +767,21 @@ class InvoiceGUI:
 									self.document_type)
 
 	def view_invoice(self, widget):
-		if not self.invoice_has_items ():
+		if not self.invoice_has_items () or not self.invoice_has_date ():
 			return
 		self.create_invoice_document ().view()
 
 	def packing_list_activated (self, menuitem):
 		'''a pick sheet of what is on screen. Nothing here stamps date_printed
 		or touches the invoice's totals, see invoice.packing_list'''
-		if not self.invoice_has_items ():
+		if not self.invoice_has_items () or not self.invoice_has_date ():
 			return
 		from invoice import packing_list
 		packing_list.Setup (self.invoice_store, self.invoice_id,
 							self.datetime, self.live_comment ()).view ()
 
 	def post_invoice(self, widget):
-		if not self.invoice_has_items ():
+		if not self.invoice_has_items () or not self.invoice_has_date ():
 			return
 		location_id = self.builder.get_object('location_combo').get_active_id()
 		if location_id is None:
@@ -1834,11 +1844,6 @@ class InvoiceGUI:
 
 	def calendar_day_selected (self, calendar):
 		self.datetime = calendar.get_date()
-		day_text = calendar.get_text()
-		self.builder.get_object('date_entry').set_text(day_text)
-
-	def calendar_icon_released (self, widget, icon, event):
-		self.calendar.show()
 
 	def load_invoice_header (self, invoice_id):
 		'''the saved fields of an invoice that are not line items, None if it is gone'''

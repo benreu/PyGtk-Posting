@@ -235,9 +235,6 @@
               <object class="GtkEntry" id="entry6">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
-                <property name="editable">False</property>
-                <property name="primary-icon-stock">gtk-find</property>
-                <signal name="icon-release" handler="date_entry_icon_release" swapped="no"/>
               </object>
               <packing>
                 <property name="expand">False</property>
@@ -627,8 +624,6 @@
               <object class="GtkEntry" id="entry5">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
-                <property name="primary-icon-stock">gtk-find</property>
-                <signal name="icon-release" handler="voided_check_date_entry_icon_released" swapped="no"/>
               </object>
               <packing>
                 <property name="left-attach">1</property>
@@ -903,9 +898,6 @@
               <object class="GtkEntry" id="entry1">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
-                <property name="editable">False</property>
-                <property name="primary-icon-stock">gtk-find</property>
-                <signal name="icon-release" handler="calendar_entry_icon_released" swapped="no"/>
               </object>
               <packing>
                 <property name="left-attach">1</property>

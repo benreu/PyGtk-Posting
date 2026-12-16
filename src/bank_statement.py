@@ -45,16 +45,19 @@ class GUI(Gtk.Builder):
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('entry1'))
 		self.calendar.set_today()
-		self.reconcile_calendar = DateTimeCalendar()
+		# the date on the statement, which posts nothing: last December's is
+		# reconciled after the year is closed
+		self.reconcile_calendar = DateTimeCalendar(override = True)
 		self.reconcile_calendar.connect('day-selected', 
 										self.reconcile_calendar_day_selected)
-		self.reconcile_calendar.set_relative_to(self.get_object('entry6'))
+		self.reconcile_calendar.attach (self.get_object('entry6'))
 		self.reconcile_date = None
 		self.voided_cheque_calendar = DateTimeCalendar()
 		self.voided_cheque_calendar.connect('day-selected', 
 												self.voided_cheque_day_selected)
-		self.voided_cheque_calendar.set_relative_to(self.get_object('entry5'))
+		self.voided_cheque_calendar.attach (self.get_object('entry5'))
 		self.voided_cheque_date = None
 		self.account_number = 0
 		self.reconciled_total = Decimal('0.00') # until an account is chosen
@@ -130,30 +133,21 @@ class GUI(Gtk.Builder):
 											self.voided_cheque_date, 
 											cheque_number)
 
-	def date_entry_icon_release (self, entry, entryiconposition, event):
-		if self.account_number != 0:
-			self.reconcile_calendar.show()
-
 	def reconcile_calendar_day_selected (self, calendar):
-		c = DB.cursor()
-		entry = self.get_object('entry6')
 		date = calendar.get_date()
-		c.execute("SELECT COUNT(id) FROM gl_entries "
+		if date != None:
+			c = DB.cursor()
+			c.execute("SELECT COUNT(id) FROM gl_entries "
 							"WHERE date_reconciled = %s", (date,))
-		if c.fetchone()[0] != 0:
-			entry.set_text("Date already used !")
-			self.reconcile_date = None
-		else:
-			entry.set_text(calendar.get_text())
-			self.reconcile_date = calendar.get_date()
+			if c.fetchone()[0] != 0:
+				calendar.refuse ("Date already used !")
+			c.close()
+			DB.rollback()
+		self.reconcile_date = calendar.get_date()
 		self.account_statement_difference ()
-		c.close()
-		DB.rollback()
 
 	def voided_cheque_day_selected (self, calendar):
 		self.voided_cheque_date = calendar.get_date()
-		date = calendar.get_text()
-		self.get_object('entry5').set_text(date)
 		self.check_voided_cheque_entries_valid ()
 
 	def voided_cheque_bank_account_changed (self, combobox):
@@ -161,9 +155,6 @@ class GUI(Gtk.Builder):
 
 	def voided_cheque_number_changed (self, entry):
 		self.check_voided_cheque_entries_valid ()
-
-	def voided_check_date_entry_icon_released (self, entry, icon, position):
-		self.voided_cheque_calendar.show()
 
 	def check_voided_cheque_entries_valid (self):
 		button = self.get_object('button6')
@@ -175,7 +166,7 @@ class GUI(Gtk.Builder):
 			button.set_label('No check number entered')
 			return
 		if self.voided_cheque_date == None:
-			button.set_label('No date selected')
+			button.set_label(self.voided_cheque_calendar.why_not ())
 			return
 		button.set_sensitive (True)
 		button.set_label('Apply voided check')
@@ -339,7 +330,8 @@ class GUI(Gtk.Builder):
 			button.set_sensitive(False)
 			return
 		if self.reconcile_date == None:
-			button.set_label("No reconcile date")
+			button.set_label(self.reconcile_calendar.problem
+								or "No reconcile date")
 			button.set_sensitive(False)
 		else:
 			button.set_label("Save reconciled items")
@@ -466,17 +458,15 @@ class GUI(Gtk.Builder):
 		else:
 			button.set_label ('No expense account selected')
 			return # no account selected
+		if self.date == None:
+			button.set_label(self.calendar.why_not ())
+			return
 		button.set_sensitive(True)
 		button.set_label('Add bank charge')
 
 	def calendar_day_selected(self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('entry1').set_text(day_text)
-
-	def calendar_entry_icon_released (self, entry, icon, event):
-		self.calendar.set_relative_to(entry)
-		self.calendar.show()
+		self.check_bank_charge_validity()
 
 	def credit_card_statement_activated (self, menuitem):
 		import credit_card_statements

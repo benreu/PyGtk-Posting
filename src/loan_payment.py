@@ -39,6 +39,7 @@ class LoanPaymentGUI:
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		self.date = None
 		self.loan_id = None
 		self.loan_store = self.builder.get_object('loan_store')
@@ -131,7 +132,7 @@ class LoanPaymentGUI:
 			self.set_button_message('No contact selected')
 			return # no contact selected
 		if self.date == None:
-			self.set_button_message('No date selected')
+			self.set_button_message(self.calendar.why_not ())
 			return # no date selected
 		interest_selection = self.builder.get_object('treeview-selection3')
 		model, path = interest_selection.get_selected_rows()
@@ -338,13 +339,8 @@ class LoanPaymentGUI:
 
 	def calendar_day_selected(self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(day_text)
 		self.check_if_all_requirements_valid()
 
-	def calendar_entry_icon_released(self, entry, icon, event):
-		self.calendar.set_relative_to(entry)
-		self.calendar.show()
 
 
 

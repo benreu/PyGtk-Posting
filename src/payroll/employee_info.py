@@ -46,6 +46,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 		self.populate_employee_store ()
 		self.born_calendar = DateTimeCalendar (override = True)
 		self.on_payroll_since_calendar = DateTimeCalendar (override = True)
+		self.born_calendar.attach (self.get_object('entry1'))
+		self.on_payroll_since_calendar.attach (self.get_object('entry3'))
 		self.born_calendar.connect("day-selected", 
 								self.born_calendar_date_selected )
 		self.on_payroll_since_calendar.connect ("day-selected", 
@@ -398,28 +400,20 @@ class EmployeeInfoGUI(Gtk.Builder):
 			self.show_scan_pdf_dialog("fed_withholding_pdf")
 			
 	def born_calendar_date_selected (self, calendar):
-		date_text = calendar.get_text()
-		self.get_object('entry1').set_text(date_text)
 		if self.populating == True:
 			return
 		self.auto_save_employee_info ()
 
-	def born_entry_icon_released (self, entry, icon, event):
-		self.born_calendar.set_relative_to(entry)
-		self.born_calendar.show()
-
 	def on_payroll_since_calendar_date_selected (self, calendar):
-		date_text = calendar.get_text()
-		self.get_object('entry3').set_text(date_text)
 		if self.populating == True:
 			return
 		self.auto_save_employee_info ()
 		
-	def on_payroll_since_entry_icon_released (self, entry, icon, event):
-		self.on_payroll_since_calendar.set_relative_to(entry)
-		self.on_payroll_since_calendar.show ()
-
 	def save_clicked (self, button):
+		for calendar in (self.born_calendar, self.on_payroll_since_calendar):
+			if calendar.get_date () == None:
+				self.show_message (calendar.why_not ())
+				return
 		born = self.born_calendar.get_date ()
 		social_security = self.get_object('entry2').get_text()
 		social_security_exempt = self.get_object('checkbutton3').get_active()

@@ -238,10 +238,7 @@
               <object class="GtkEntry" id="entry4">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
-                <property name="editable">False</property>
-                <property name="primary-icon-stock">gtk-find</property>
                 <property name="placeholder-text" translatable="yes">No date selected</property>
-                <signal name="icon-release" handler="calendar_entry_icon_released" swapped="no"/>
               </object>
               <packing>
                 <property name="expand">False</property>

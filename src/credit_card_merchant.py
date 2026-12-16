@@ -34,9 +34,8 @@ class CreditCardMerchantGUI:
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.builder.get_object('entry1'))
 		self.calendar.set_today()
-		date_text = self.calendar.get_text()
-		self.builder.get_object('entry1').set_text(date_text)
 		self.contact_id = 0
 
 		self.exists = True
@@ -93,6 +92,9 @@ class CreditCardMerchantGUI:
 	def check_if_all_requirements_valid (self):
 		post_button = self.builder.get_object('button2')
 		post_button.set_sensitive(False)
+		if self.date == None:
+			post_button.set_label (self.calendar.why_not ())
+			return
 		amount = self.builder.get_object('spinbutton1').get_value()
 		if amount == 0.00:
 			post_button.set_label ('Amount is $0.00')
@@ -173,12 +175,8 @@ class CreditCardMerchantGUI:
 
 	def calendar_day_selected(self, calendar):
 		self.date = calendar.get_date()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(day_text)
+		self.check_if_all_requirements_valid ()
 
-	def calendar_entry_icon_released(self, entry, icon, event):
-		self.calendar.set_relative_to(entry)
-		self.calendar.show()
 
 
 

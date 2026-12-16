@@ -252,11 +252,8 @@
               <object class="GtkEntry" id="entry1">
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
-                <property name="editable">False</property>
-                <property name="width_chars">0</property>
+                <property name="width_chars">18</property>
                 <property name="max_width_chars">14</property>
-                <property name="primary_icon_stock">gtk-find</property>
-                <signal name="icon-release" handler="date_entry_icon_released" swapped="no"/>
               </object>
               <packing>
                 <property name="expand">False</property>

@@ -172,6 +172,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 		
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
+		self.calendar.attach (self.get_object('order_date_entry'))
 		self.calendar.set_today()
 		
 		self.product_store = self.get_object('product_store')
@@ -592,7 +593,18 @@ class PurchaseOrderGUI(Gtk.Builder):
 				return False
 		return True
 
+	def has_date (self):
+		'''the menu leaves what was typed in the date entry unread, and a date that
+		can not be used leaves the order without one'''
+		self.calendar.accept_typed ()
+		if self.datetime == None:
+			self.show_message(self.calendar.problem or
+								"Choose a date for the purchase order first.")
+		return self.datetime != None
+
 	def view_purchase_order(self, widget):
+		if not self.has_date ():
+			return
 		comment = self.get_object('comments_entry').get_text()
 		purchase_order = purchase_ordering.Setup( self.vendor_id, 
 													comment, 
@@ -607,6 +619,8 @@ class PurchaseOrderGUI(Gtk.Builder):
 		unprocessed_po.GUI ()
 
 	def post_purchase_order(self, widget = None):
+		if not self.has_date ():
+			return
 		cursor = DB.cursor()
 		cursor.execute("SELECT invoiced FROM purchase_orders "
 						"WHERE id = %s ", (self.purchase_order_id, ))
@@ -719,8 +733,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 								"WHERE lock = True", (vendor_id, ))
 			for row in cursor.fetchall() : # check for active PO
 				self.purchase_order_id = row[0]
-				self.datetime = row[1]
-				self.get_object('order_date_entry').set_text(row[2])
+				self.calendar.set_date (row[1])
 				self.get_object('vendor_phone_entry').set_text(row[3])
 				self.get_object('po_name_entry').set_text(row[4])
 				self.get_object('po_number_entry').set_text(str(row[0]))
@@ -735,8 +748,7 @@ class PurchaseOrderGUI(Gtk.Builder):
 									(vendor_id,))
 				for row in cursor.fetchall() :
 					self.purchase_order_id = None
-					self.datetime = row[0]
-					self.get_object('order_date_entry').set_text(row[1])
+					self.calendar.set_today ()
 					self.get_object('vendor_phone_entry').set_text(row[2])
 					self.get_object('po_name_entry').set_text('')
 					self.get_object('po_number_entry').set_text('')
@@ -1294,7 +1306,8 @@ class PurchaseOrderGUI(Gtk.Builder):
 									"received, "
 									"date_created) "
 								"VALUES "
-									"(%s, %s, False, False, False, False, %s) "
+									"(%s, %s, False, False, False, False, "
+									"COALESCE(%s, CURRENT_DATE)) "
 								"RETURNING id",
 									("", self.vendor_id, self.datetime ))
 			po_id = cursor.fetchone()[0]
@@ -1463,12 +1476,6 @@ class PurchaseOrderGUI(Gtk.Builder):
 
 	def calendar_day_selected (self, calendar):
 		self.datetime = calendar.get_date()
-		day_text = calendar.get_text()
-		self.get_object('order_date_entry').set_text(day_text)
-
-	def calendar_entry_icon_release (self, widget, icon, void):
-		self.calendar.set_relative_to (widget)
-		self.calendar.show()
 
 	def po_name_icon_release (self, entry, entryiconposition, event):
 		po_name = entry.get_text()

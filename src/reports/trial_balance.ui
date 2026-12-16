@@ -62,10 +62,7 @@
               <object class="GtkEntry" id="start_date_entry">
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
-                <property name="editable">False</property>
-                <property name="width_chars">14</property>
-                <property name="primary_icon_stock">gtk-find</property>
-                <signal name="icon-release" handler="start_date_icon_released" swapped="no"/>
+                <property name="width_chars">18</property>
               </object>
               <packing>
                 <property name="expand">False</property>
@@ -89,10 +86,7 @@
               <object class="GtkEntry" id="end_date_entry">
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
-                <property name="editable">False</property>
-                <property name="width_chars">14</property>
-                <property name="primary_icon_stock">gtk-find</property>
-                <signal name="icon-release" handler="end_date_icon_released" swapped="no"/>
+                <property name="width_chars">18</property>
               </object>
               <packing>
                 <property name="expand">False</property>

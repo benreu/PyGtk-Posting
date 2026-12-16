@@ -32,21 +32,24 @@ class SalesTaxReportGUI:
 		self.builder.connect_signals(self)
 		self.tax_store = self.builder.get_object('tax_store')
 
-		self.end_datetime = None
+		self.loading = True # until there are both dates
 
 		start_entry = self.builder.get_object('entry1')
 		end_entry = self.builder.get_object('entry2')
 
-		self.start_calendar = DateTimeCalendar()
-		self.start_calendar.set_relative_to(start_entry)
-		self.end_calendar = DateTimeCalendar()
-		self.end_calendar.set_relative_to(end_entry)
+		# a report posts nothing, so any dates
+		self.start_calendar = DateTimeCalendar(override = True)
+		self.start_calendar.attach (start_entry)
+		self.end_calendar = DateTimeCalendar(override = True)
+		self.end_calendar.attach (end_entry)
 
 		self.start_calendar.connect('day-selected', self.start_date_selected)
 		self.end_calendar.connect('day-selected', self.end_date_selected)
 
 		self.start_calendar.set_date(datetime.today() - timedelta(days = 365))
 		self.end_calendar.set_today ()
+		self.loading = False
+		self.populate_tax_treeview ()
 		
 		self.window = self.builder.get_object('window1')
 		user_manual.bind_f1(self.window, "sales_tax_report")
@@ -57,6 +60,11 @@ class SalesTaxReportGUI:
 
 	def populate_tax_treeview(self):
 		self.tax_store.clear()
+		if self.start_datetime == None or self.end_datetime == None:
+			# no totals at all, rather than 0.00 beside a date that is not one
+			self.builder.get_object('label6').set_label('')
+			self.builder.get_object('label4').set_label('')
+			return
 		cursor = DB.cursor()
 		cursor.execute("SELECT tax_rates.name, "
 							"SUM(i.tax)::money, "
@@ -90,22 +98,14 @@ class SalesTaxReportGUI:
 
 	def start_date_selected(self, calendar):
 		self.start_datetime = calendar.get_datetime()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry1').set_text(day_text)
-		if self.end_datetime != None: #end date not available before start date
+		if self.loading == False:
 			self.populate_tax_treeview ()
 
 	def end_date_selected (self, calendar):
 		self.end_datetime = calendar.get_datetime()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry2').set_text(day_text)
-		self.populate_tax_treeview ()
+		if self.loading == False:
+			self.populate_tax_treeview ()
 
-	def start_icon_clicked (self, entry, icon, event):
-		self.start_calendar.show()
-
-	def end_icon_clicked (self, entry, icon, event):
-		self.end_calendar.show()
 
 
 

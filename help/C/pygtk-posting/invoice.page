@@ -139,8 +139,9 @@
   <section id="post">
   <title>Posting</title>
   <steps>
-    <item><p>Check the <gui>Invoice Date</gui>. Click the icon in it to choose
-    another date from the calendar.</p></item>
+    <item><p>Check the <gui>Invoice Date</gui>, and type or choose another if
+    it is wrong; see <link xref="dates"/>. An invoice cannot be viewed or
+    posted while its date is red.</p></item>
     <item><p>Click <gui>Post Invoice</gui>. The print dialog opens.</p></item>
     <item><p>Print, and the invoice is posted: the stock leaves the chosen
     location, the sale goes into the books and the window closes.</p></item>

@@ -168,10 +168,7 @@
               <object class="GtkEntry" id="start_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
-                <property name="width-chars">14</property>
-                <property name="editable">False</property>
-                <property name="primary-icon-stock">gtk-find</property>
-                <signal name="icon-release" handler="start_icon_released" swapped="no"/>
+                <property name="width-chars">18</property>
               </object>
               <packing>
                 <property name="expand">False</property>
@@ -195,10 +192,7 @@
               <object class="GtkEntry" id="end_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
-                <property name="width-chars">14</property>
-                <property name="editable">False</property>
-                <property name="primary-icon-stock">gtk-find</property>
-                <signal name="icon-release" handler="end_icon_released" swapped="no"/>
+                <property name="width-chars">18</property>
               </object>
               <packing>
                 <property name="expand">False</property>

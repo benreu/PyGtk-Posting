@@ -39,10 +39,8 @@ class WriteCheckGUI:
 
 		self.calendar = DateTimeCalendar()
 		self.calendar.connect('day-selected', self.calendar_day_selected)
-		self.calendar.set_today()
-		date_text = self.calendar.get_text ()
-		self.builder.get_object('entry2').set_text(date_text)
-		
+		self.datetime = None
+
 		self.populating = False
 		self.service_provider_store = self.builder.get_object(
 													'service_provider_store')
@@ -55,6 +53,8 @@ class WriteCheckGUI:
 		self.populate_stores ()
 		self.expense_percentage_store.append([0, 0.00, 0, ""])
 		self.calculate_percentages ()
+		self.calendar.attach (self.builder.get_object('entry2'))
+		self.calendar.set_today()
 	
 		self.window = self.builder.get_object('window1')
 		self.window.show_all()
@@ -216,6 +216,9 @@ class WriteCheckGUI:
 		if self.builder.get_object('combobox1').get_active() == -1:
 			self.set_button_message('No service provider')
 			return # no service provider selected
+		if self.datetime == None:
+			self.set_button_message(self.calendar.why_not ())
+			return
 		invoice_amount = float(self.builder.get_object('spinbutton1'
 																).get_text())
 		if invoice_amount == 0.00:
@@ -300,12 +303,4 @@ class WriteCheckGUI:
 
 	def calendar_day_selected (self, calendar):
 		self.datetime = calendar.get_datetime()
-		day_text = calendar.get_text()
-		self.builder.get_object('entry2').set_text(day_text)
-
-	def calendar_entry_icon_released (self, widget, icon, event):
-		self.calendar.set_relative_to(widget)
-		self.calendar.show()
-		
-
-		
+		self.check_if_all_entries_valid ()

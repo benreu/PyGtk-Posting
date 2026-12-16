@@ -16,18 +16,22 @@
 
   <p><guiseq><gui>Administration</gui><gui>Fiscal years</gui></guiseq> lists
   the fiscal years. Reports such as <link xref="profit_loss_report"/> and
-  budgets, inventory counts and the trial balance use them.</p>
+  budgets, inventory counts and the trial balance use them, and a <link
+  xref="dates#fiscal">date</link> typed for something to be posted has to be in
+  an active one.</p>
 
   <steps>
-    <item><p>Type the new year's <gui>Name</gui>, and choose its <gui>Start
-    date</gui> and <gui>End date</gui> with the icons.</p></item>
+    <item><p>Type the new year's <gui>Name</gui>, and type or
+    <link xref="dates">choose</link> its <gui>Start date</gui> and <gui>End
+    date</gui>.</p></item>
     <item><p>Click <gui>Create new fiscal year</gui>, and confirm. A fiscal
     year cannot be cancelled or have its dates changed afterwards, so check
     them first.</p></item>
   </steps>
 
   <p>Click a year's name to rename it. Uncheck <gui>Active</gui> to close a
-  year once its books are final: payments in a closed year can no longer be
-  changed in <link xref="payments_received"/>.</p>
+  year once its books are final: dates in it are then refused where something
+  is posted, and its payments can no longer be changed in <link
+  xref="payments_received"/>.</p>
 
 </page>

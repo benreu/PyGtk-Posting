@@ -216,9 +216,6 @@ This transaction will be linked to the shipping info.</property>
                               <object class="GtkEntry" id="entry2">
                                 <property name="visible">True</property>
                                 <property name="can-focus">True</property>
-                                <property name="editable">False</property>
-                                <property name="primary-icon-stock">gtk-find</property>
-                                <signal name="icon-release" handler="calendar_entry_icon_released" swapped="no"/>
                               </object>
                               <packing>
                                 <property name="left-attach">1</property>
