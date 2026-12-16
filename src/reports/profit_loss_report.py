@@ -18,6 +18,7 @@
 from gi.repository import Gtk
 import os
 from db_connection import DB
+from db import ledger
 from constants import ui_directory
 import open_file
 import user_manual
@@ -64,98 +65,41 @@ class ProfitLossReportGUI(Gtk.Builder):
 		self.load_profit_loss()
 
 	def load_profit_loss(self):
-		store = self.get_object("revenue_store")
-		store.clear()
 		cursor = DB.cursor()
-		# Revenues first
-		cursor.execute("SELECT is_parent, number, name "
-							"FROM gl_accounts "
-							"WHERE type = 4 AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			is_parent = row[0]
-			number = row[1]
-			name = row[2]
-			tree_parent = store.append(None, [number, name, 0.00, '0.00', False])
-			revenue = Decimal()
-			for i in self.get_child_accounts(store, 
-												is_parent, 
-												number, 
-												tree_parent):
-				revenue += i
-			store.set_value(tree_parent, 2, float(revenue))
-			store.set_value(tree_parent, 3, str(revenue))
-		# Expenses next
-		store = self.get_object("expense_store")
-		store.clear()
-		cursor.execute("SELECT is_parent, number, name "
-							"FROM gl_accounts "
-							"WHERE type = 3 AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			is_parent = row[0]
-			number = row[1]
-			name = row[2]
-			tree_parent = store.append(None, [number, name, 0.00, '0.00', False])
-			expenses = Decimal()
-			for i in self.get_child_accounts(store, 
-												is_parent, 
-												number, 
-												tree_parent):
-				expenses += i
-			store.set_value(tree_parent, 2, float(expenses))
-			store.set_value(tree_parent, 3, str(expenses))
+		cursor.execute("SELECT start_date, end_date FROM fiscal_years "
+							"WHERE id = %s", (self.fiscal,))
+		accounts = ledger.balance_tree(*cursor.fetchone())
+		cursor.close()
+		revenue = self.load_accounts("revenue_store", accounts, 4)
+		expenses = self.load_accounts("expense_store", accounts, 3)
 		income = revenue - expenses
 		label = self.get_object("income_amount_label")
 		label.set_label('${:,.2f}'.format(income))
-		cursor.close()
 		DB.rollback()
 
-	def get_child_accounts (self, store, is_parent, p_account, parent_tree):
-		c = DB.cursor()
-		if is_parent == True:
-			c.execute("SELECT is_parent, number, name, 0.00::text "
-						"FROM gl_accounts "
-						"WHERE parent_number = %s ORDER BY number", 
-						(p_account,))
-			for row in c.fetchall():
-				account_amount = Decimal()
-				is_parent = row[0]
-				account_number = row[1]
-				account_name = row[2]
-				tree_parent = store.append(parent_tree,[
-														account_number,
-														account_name,
-														0.00,
-														'0.00',
-														False])
-				for i in self.get_child_accounts (store, 
-													is_parent, 
-													account_number, 
-													tree_parent):
-					account_amount += i
-				store.set_value(tree_parent, 2, float(account_amount))
-				store.set_value(tree_parent, 3, str(account_amount))
-				yield account_amount
-		else:
-			c.execute("SELECT SUM(debits - credits) AS total FROM "
-						"(SELECT COALESCE(SUM(amount),0.00) AS debits "
-							"FROM gl_entries AS ge "
-							"JOIN gl_transactions AS gtl "
-								"ON gtl.id = ge.gl_transaction_id "
-							"JOIN fiscal_years AS fy ON ge.date_inserted "
-								"BETWEEN fy.start_date AND fy.end_date "
-							"WHERE debit_account = %s AND fy.id = %s ) d, "
-						"(SELECT COALESCE(SUM(amount),0.00) AS credits "
-							"FROM gl_entries AS ge "
-							"JOIN gl_transactions AS gtl "
-								"ON gtl.id = ge.gl_transaction_id "
-							"JOIN fiscal_years AS fy ON ge.date_inserted "
-								"BETWEEN fy.start_date AND fy.end_date "
-							"WHERE credit_account = %s AND fy.id = %s ) c" , 
-					(p_account, self.fiscal, p_account, self.fiscal))
-			for row in c.fetchall():
-				account_amount = abs(row[0])
-				yield account_amount
-		c.close()
+	def load_accounts (self, store_name, accounts, type_):
+		store = self.get_object(store_name)
+		store.clear()
+		total = Decimal()
+		for account in accounts:
+			if account.type == type_:
+				self.append_account(store, None, account)
+				total += account.amount
+		return total
+
+	def append_account (self, store, parent, account):
+		row = self.append_row(store, parent, account.number, account.name,
+								account.amount)
+		if account.own != None:
+			self.append_row(store, row, account.number,
+							account.name + ', posted to it directly',
+							account.own)
+		for child in account.children:
+			self.append_account(store, row, child)
+
+	def append_row (self, store, parent, number, name, amount):
+		return store.append(parent, [number, name, float(amount), str(amount),
+										False])
 
 	def revenue_treeview_button_press_event (self, widget, event):
 		if event.button == 3:

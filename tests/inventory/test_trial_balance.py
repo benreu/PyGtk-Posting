@@ -9,6 +9,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)),
 								'..')]
 
 from harness import DBTestCase
+from ledger_fixtures import LedgerTestCase
 
 START = date(2026, 6, 1)
 END = date(2026, 6, 30)
@@ -17,7 +18,7 @@ BEFORE = date(2026, 5, 31)
 AFTER = date(2026, 7, 1)
 
 
-class TrialBalanceTest(DBTestCase):
+class TrialBalanceTest(LedgerTestCase):
 	'''gl_entries carries an entry's side as which of two nullable account
 	columns is set, and one document's two halves can be separate rows carrying
 	separate dates. Getting that right is the whole job of account_balances,
@@ -27,29 +28,6 @@ class TrialBalanceTest(DBTestCase):
 		super().setUp()
 		self.cash = self.new_account('Trial balance cash', 1)
 		self.revenue = self.new_account('Trial balance revenue', 4)
-
-	def new_account(self, name, type_):
-		'''a leaf hung off the type's root, numbered above everything else in
-		that type's band so no other account's postings land in it'''
-		number = self.one("SELECT COALESCE(MAX(number), %s) + 1 "
-							"FROM gl_accounts WHERE number BETWEEN %s AND %s",
-							(type_ * 1000, type_ * 1000, type_ * 1000 + 999))
-		return self.one("INSERT INTO gl_accounts (name, type, number, "
-						"parent_number) VALUES (%s, %s, %s, %s) "
-						"RETURNING number", (name, type_, number, type_ * 1000))
-
-	def new_transaction(self, day):
-		return self.one("INSERT INTO gl_transactions (date_inserted) "
-						"VALUES (%s) RETURNING id", (day,))
-
-	def entry(self, day, amount, debit = None, credit = None,
-				transaction_id = None):
-		if transaction_id is None:
-			transaction_id = self.new_transaction(day)
-		return self.one("INSERT INTO gl_entries (date_inserted, amount, "
-						"debit_account, credit_account, gl_transaction_id) "
-						"VALUES (%s, %s, %s, %s, %s) RETURNING id",
-						(day, amount, debit, credit, transaction_id))
 
 	def balances(self, start = START, end = END):
 		from db import ledger

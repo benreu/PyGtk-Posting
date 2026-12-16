@@ -18,9 +18,9 @@
 from gi.repository import Gtk
 from decimal import Decimal
 from db_connection import DB
+from db import ledger
 from constants import ui_directory
 import user_manual
-from decimal import Decimal
 
 UI_FILE = ui_directory + "/reports/net_worth.ui"
 
@@ -42,92 +42,30 @@ class NetWorthGUI(Gtk.Builder):
 		pass
 
 	def populate_net_worth (self):
-		cursor = DB.cursor()
-		# Assets first
-		cursor.execute("SELECT is_parent, number, name FROM gl_accounts "
-							"WHERE type = 1 AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			is_parent = row[0]
-			number = row[1]
-			name = row[2]
-			tree_parent = self.account_treestore.append(None, ['', 
-																name, 
-																'0.00'])
-			assets = Decimal()
-			for i in self.get_child_accounts(is_parent, number, tree_parent):
-				assets += i[1]
-			self.account_treestore.set_value(tree_parent, 2, str(assets))
-		# Liabilities next
-		cursor.execute("SELECT is_parent, number, name FROM gl_accounts "
-							"WHERE type = 5 AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			is_parent = row[0]
-			number = row[1]
-			name = row[2]
-			tree_parent = self.account_treestore.append(None, ['', 
-																name, 
-																'0.00'])
-			liabilities = Decimal()
-			for i in self.get_child_accounts(is_parent, number, tree_parent):
-				liabilities += i[1]
-			self.account_treestore.set_value(tree_parent, 2, str(liabilities))
-		# and Equities
-		cursor.execute("SELECT is_parent, number, name FROM gl_accounts "
-							"WHERE type = 2 AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			is_parent = row[0]
-			number = row[1]
-			name = row[2]
-			tree_parent = self.account_treestore.append(None, ['', 
-																name, 
-																'0.00'])
-			equities = Decimal()
-			for i in self.get_child_accounts(is_parent, number, tree_parent):
-				equities += i[1]
-			self.account_treestore.set_value(tree_parent, 2, str(equities))
-		net_worth = assets - liabilities + equities
+		'''liabilities come out of balance_tree as what is owed, so they come off,
+		and an account below zero - a bill paid twice, a card in credit - comes off
+		them'''
+		totals = {1: Decimal(), 5: Decimal(), 2: Decimal()}
+		accounts = ledger.balance_tree(*ledger.ALWAYS)
+		for type_ in totals: # assets first, then liabilities and equities
+			for account in accounts:
+				if account.type == type_:
+					self.append_account(None, '', account)
+					totals[type_] += account.amount
+		net_worth = totals[1] - totals[5] + totals[2]
 		self.get_object("income_amount_label").set_label(str(net_worth))
-		cursor.close()
 		DB.rollback()
 
-	def get_child_accounts (self, is_parent, parent_account, parent_tree):
-		c = DB.cursor()
-		if is_parent == True:
-			c.execute("SELECT is_parent, number::text, name, 0.00::text "
-						"FROM gl_accounts "
-						"WHERE parent_number = %s ORDER BY number", 
-						(parent_account,))
-			for row in c.fetchall():
-				account_amount = Decimal()
-				is_parent = row[0]
-				account_number = row[1]
-				account_name = row[2]
-				tree_parent = self.account_treestore.append(parent_tree,[
-																account_number,
-																account_name,
-																'0.00'])
-				for i in self.get_child_accounts (is_parent, account_number, 
-															tree_parent):
-					account_amount += i[1]
-				self.account_treestore.set_value(tree_parent, 2, str(account_amount))
-				yield account_number, account_amount
-		else:
-			c.execute("SELECT SUM(debits - credits) AS total FROM "
-						"(SELECT COALESCE(SUM(amount),0.00) AS debits "
-							"FROM gl_entries AS ge "
-							"JOIN gl_transactions AS gtl "
-								"ON gtl.id = ge.gl_transaction_id "
-							"WHERE debit_account = %s ) d, "
-						"(SELECT COALESCE(SUM(amount),0.00) AS credits "
-							"FROM gl_entries AS ge "
-							"JOIN gl_transactions AS gtl "
-								"ON gtl.id = ge.gl_transaction_id "
-							"WHERE credit_account = %s ) c" , 
-					(parent_account, parent_account))
-			for row in c.fetchall():
-				account_amount = abs(row[0])
-				yield parent_account, account_amount
-		c.close()
+	def append_account (self, parent, number, account):
+		row = self.account_treestore.append(parent, [number,
+														account.name,
+														str(account.amount)])
+		if account.own != None:
+			self.account_treestore.append(row, [str(account.number),
+								account.name + ', posted to it directly',
+								str(account.own)])
+		for child in account.children:
+			self.append_account(row, str(child.number), child)
 
 	def report_hub_clicked (self, button):
 		treeview = self.get_object('net_worth_treeview')

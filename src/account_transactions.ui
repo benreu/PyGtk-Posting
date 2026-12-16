@@ -13,9 +13,9 @@
       <!-- column-name account_name -->
       <column type="gchararray"/>
       <!-- column-name amount -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name balance -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name other_account -->
       <column type="gchararray"/>
       <!-- column-name text_color -->

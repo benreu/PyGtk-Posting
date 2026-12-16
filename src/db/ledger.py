@@ -17,13 +17,28 @@
 
 '''read side queries over the general ledger.
 
-net_worth.py, profit_loss_report.py and account_transactions.py each carry their
-own near duplicate of the balance query, recursing a generator and spending one
-round trip per leaf account. They should move onto account_balances () when
-somebody next has reason to touch them; the abs () they all apply to a leaf
-balance is the sign bug to drop when they do'''
+account_balances () is the one balance query: trial_balance.py reports it as it
+comes, and account_transactions.py, net_worth.py and profit_loss_report.py take
+it through balance_tree (). Those three used to carry a near duplicate each, with
+an abs () on every account, so one that stood below zero was added to its parent
+instead of taken off it. Keep it to the one query, or the windows drift apart
+again'''
 
+from collections import namedtuple
+from decimal import Decimal
 from db_connection import DB
+
+# gl_accounts.type: 1 assets, 2 equities, 3 expenses, 4 revenue, 5 liabilities.
+# These grow with a credit, the others with a debit
+CREDIT_TYPES = (2, 4, 5)
+# and these go on from one year into the next, where revenue and expenses start
+# over
+CARRIED_TYPES = (1, 2, 5)
+# a start and an end date that leave nothing out, not even a line whose date is in
+# no fiscal year
+ALWAYS = ('-infinity', 'infinity')
+
+Account = namedtuple('Account', 'number name type is_parent amount own children')
 
 
 def account_balances (start_date, end_date):
@@ -95,6 +110,127 @@ def account_balances (start_date, end_date):
 					"GROUP BY a.number "
 					"ORDER BY a.number",
 					{'start_date': start_date, 'end_date': end_date})
+	rows = cursor.fetchall()
+	cursor.close()
+	return rows
+
+
+def balance_tree (start_date, end_date):
+	'''the accounts without a parent, each with its children in it, and theirs, as
+	(number, name, type, is_parent, amount, own, children).
+
+	The amount is signed the way the account is read: what it grows by is
+	positive, see CREDIT_TYPES, so an account below zero - a card paid off too
+	much, a drawer that gave out more than it took in - comes back negative and
+	takes off from its parent. For the accounts in CARRIED_TYPES it is the balance
+	at the end date, for the others what the period itself did.
+
+	The amount of a parent is its children's and its own. own is not None for a
+	parent that has entries posted to itself: a caller that lists the children
+	lists that as well, or the list does not add up to the parent'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT number, parent_number FROM gl_accounts")
+	parents = dict(cursor.fetchall())
+	cursor.close()
+	children = {}
+	for row in account_balances(start_date, end_date):
+		children.setdefault(parents[row[0]], []).append(row)
+
+	def accounts (parent_number):
+		found = []
+		for number, name, type_, is_parent, opening, debits, credits in \
+												children.get(parent_number, []):
+			if type_ not in CARRIED_TYPES:
+				opening = Decimal('0.00')
+			amount = opening + debits - credits
+			if type_ in CREDIT_TYPES:
+				amount = Decimal('0.00') - amount # unlike -amount, never -0.00
+			below = accounts(number)
+			own = None
+			if is_parent and (opening or debits or credits):
+				own = amount
+			amount += sum(account.amount for account in below)
+			found.append(Account(number, name, type_, is_parent, amount, own,
+									below))
+		return found
+
+	return accounts(None)
+
+
+def account_opening (number, start_date):
+	'''(sign, opening) of one account: what a debit less credit is multiplied by
+	to read the way balance_tree () gives it, and the balance it goes into the
+	period with, read that way too. None instead of an opening for an account that
+	starts every year at zero'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT a.type, "
+						"COALESCE(SUM(e.amount) FILTER "
+							"(WHERE e.debit_account = a.number), 0.00) "
+						"- COALESCE(SUM(e.amount) FILTER "
+							"(WHERE e.credit_account = a.number), 0.00) "
+					"FROM gl_accounts AS a "
+					"LEFT JOIN gl_entries AS e "
+						"ON a.number IN (e.debit_account, e.credit_account) "
+						"AND e.date_inserted < %s "
+					"WHERE a.number = %s GROUP BY a.type", (start_date, number))
+	type_, opening = cursor.fetchone()
+	cursor.close()
+	sign = -1 if type_ in CREDIT_TYPES else 1
+	if type_ not in CARRIED_TYPES:
+		return sign, None
+	return sign, sign * opening
+
+
+def account_lines (number, start_date, end_date):
+	'''the entries of one account, as (transaction id, date, formatted date,
+	amount, debit account, its name, credit account, its name, entry id, debit less
+	credit). The last is the entry's effect on this account, which is nothing for
+	an entry that has it on both sides.
+
+	By the entry's date, for the reasons account_balances () gives. The document
+	an entry belongs to may well be dated in another year: an invoice posted in
+	December and paid in January has its income in January'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT ge.gl_transaction_id, ge.date_inserted::text, "
+						"format_date(ge.date_inserted), ge.amount, "
+						"ge.debit_account, debits.name, "
+						"ge.credit_account, credits.name, ge.id, "
+						"CASE WHEN ge.debit_account = %(number)s "
+							"THEN ge.amount ELSE 0.00 END "
+						"- CASE WHEN ge.credit_account = %(number)s "
+							"THEN ge.amount ELSE 0.00 END "
+					"FROM gl_entries AS ge "
+					"LEFT JOIN gl_accounts AS debits "
+						"ON ge.debit_account = debits.number "
+					"LEFT JOIN gl_accounts AS credits "
+						"ON ge.credit_account = credits.number "
+					"WHERE %(number)s IN (ge.debit_account, ge.credit_account) "
+						"AND ge.date_inserted BETWEEN %(start)s AND %(end)s "
+					"ORDER BY ge.date_inserted, ge.id",
+					{'number': number, 'start': start_date, 'end': end_date})
+	rows = cursor.fetchall()
+	cursor.close()
+	return rows
+
+
+def account_periods (number, start_date, end_date, period):
+	'''the same entries added up by 'day' or by 'month', as (date, formatted date,
+	debits less credits), a month being dated its first day'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT period::text, format_date(period), SUM(effect) FROM "
+						"(SELECT date_trunc(%(period)s, "
+								"date_inserted::timestamp)::date AS period, "
+							"CASE WHEN debit_account = %(number)s "
+								"THEN amount ELSE 0.00 END "
+							"- CASE WHEN credit_account = %(number)s "
+								"THEN amount ELSE 0.00 END AS effect "
+						"FROM gl_entries "
+						"WHERE %(number)s IN (debit_account, credit_account) "
+							"AND date_inserted BETWEEN %(start)s AND %(end)s "
+						") AS entries "
+					"GROUP BY period ORDER BY period",
+					{'number': number, 'start': start_date, 'end': end_date,
+					'period': period})
 	rows = cursor.fetchall()
 	cursor.close()
 	return rows

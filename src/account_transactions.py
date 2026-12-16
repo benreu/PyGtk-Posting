@@ -18,10 +18,14 @@
 from gi.repository import Gtk, Gdk, GLib
 from decimal import Decimal
 from db_connection import DB
+from db import ledger
 from constants import ui_directory
 import user_manual
 
 UI_FILE = ui_directory + "/account_transactions.ui"
+BLACK = Gdk.RGBA(0,0,0,1)
+RED = Gdk.RGBA(0.7,0,0,1)
+BROUGHT_FORWARD = 'Brought forward'
 
 class GUI:
 	def __init__(self):
@@ -30,6 +34,8 @@ class GUI:
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
 		self.account_number = None
+		self.account_name = ''
+		self.fiscal = None # None is every year
 
 		self.account_store = self.builder.get_object('account_treestore')
 		self.completion_liststore = self.builder.get_object('completion_liststore')
@@ -62,7 +68,10 @@ class GUI:
 		self.window.show_all()
 
 	def amount_cell_func(self, column, cellrenderer, model, iter1, data):
-		amount = '{:,.2f}'.format(model.get_value(iter1, 4))
+		if model.get_value(iter1, 1) == BROUGHT_FORWARD:
+			amount = '' # it is a balance, not something that happened that day
+		else:
+			amount = '{:,.2f}'.format(model.get_value(iter1, 4))
 		cellrenderer.set_property("text" , amount)
 
 	def balance_cell_func(self, column, cellrenderer, model, iter1, data):
@@ -111,8 +120,11 @@ class GUI:
 		if paths == []:
 			return
 		# column 9 is entry_id; a path stringifies to the row's position in the
-		# tree, which for a child row is not even a number
-		entry_ids = tuple(model[path][9] for path in paths)
+		# tree, which for a child row is not even a number. It is 0 for a row that
+		# is no entry: a balance brought forward, a day, a month or an account
+		entry_ids = tuple(model[path][9] for path in paths if model[path][9] != 0)
+		if entry_ids == ():
+			return
 		from reports import gl_entry_lookup
 		gl_entry_lookup.GlEntryLookupGUI(entry_ids)
 
@@ -127,7 +139,7 @@ class GUI:
 
 	def all_fiscal_toggled (self, togglebutton):
 		if togglebutton.get_active() == True:
-			self.fiscal = "SELECT id FROM fiscal_years"
+			self.fiscal = None
 		else:
 			self.fiscal = self.builder.get_object('combobox2').get_active_id()
 		self.load_account_store()
@@ -148,33 +160,7 @@ class GUI:
 		self.account_number = None
 		self.account_name = 'Accounts summary'
 		self.is_parent_account = True
-		self.account_treestore.clear()
-		self.builder.get_object('box3').set_sensitive(False)
-		self.builder.get_object('cellrenderertext5').set_alignment(0.5, 0.5)
-		self.builder.get_object('treeviewcolumn3').set_visible(False)
-		self.builder.get_object('treeviewcolumn4').set_visible(False)
-		self.builder.get_object('treeviewcolumn1').set_visible(True)
-		cursor = DB.cursor()
-		cursor.execute("SELECT is_parent, number, name FROM gl_accounts "
-							"WHERE parent_number IS Null ORDER BY number")
-		for row in cursor.fetchall():
-			account_amount = 0.00
-			is_parent = row[0]
-			account_number = row[1]
-			account_name = row[2]
-			tree_parent = self.account_treestore.append(None, ['', 
-														'', 
-														account_number, 
-														account_name, 
-														0.00, 
-														0.00, '',
-														Gdk.RGBA(0,0,0,1), 
-														Gdk.RGBA(0,0,0,1),
-														0])
-			for i in self.get_child_accounts(True, account_number, tree_parent):
-				account_amount += i[1]
-			self.account_treestore.set_value(tree_parent, 4, account_amount)
-		cursor.close()
+		self.load_account_store()
 
 	def account_match_selected(self, completion, model, iter_):
 		self.account_number = model[iter_][0]
@@ -199,6 +185,18 @@ class GUI:
 		
 	def refresh(self, widget):
 		self.load_account_store()
+
+	def get_period (self):
+		'''the first and last day of the chosen year, read again every time since
+		fiscal years can be edited while this window is open'''
+		if self.fiscal == None:
+			return ledger.ALWAYS
+		c = DB.cursor()
+		c.execute("SELECT start_date, end_date FROM fiscal_years WHERE id = %s",
+					(self.fiscal,))
+		period = c.fetchone()
+		c.close()
+		return period
 
 	def load_account_store(self):
 		if self.is_parent_account == None:
@@ -234,83 +232,76 @@ class GUI:
 		return True
 
 	def cursor_double_clicked(self, treeview, path, column):
-		treeiter = self.account_treestore.get_iter(path)
-		account_number = self.account_treestore.get_value(treeiter, 2)
+		row = self.account_treestore[path]
+		account_number = row[2]
 		cursor = DB.cursor()
 		cursor.execute("SELECT number::text, name, is_parent "
 							"FROM gl_accounts "
 							"WHERE number = %s", (account_number, ))
-		for row in cursor.fetchall():
-			self.account_number = row[0]
-			self.account_name = row[1]
-			self.is_parent_account = row[2]
+		for number, name, is_parent in cursor.fetchall():
+			self.account_number = number
+			self.account_name = name
+			self.is_parent_account = is_parent
+			if row.parent != None and row.parent[2] == account_number:
+				# the row for what was posted to the parent account itself, which
+				# has entries to show where the parent has accounts
+				self.is_parent_account = False
 			self.select_account()
 		cursor.close()
 
 	def parent_child_account_treeview (self):
+		'''the chosen parent account with everything under it, or all of the
+		accounts for the summary, which has no account number'''
 		self.account_treestore.clear()
-		tree_parent = self.account_treestore.append(None, ['', 
-													'', 
-													0, 
-													self.account_name, 
-													0.00, 
-													0.00, 
-													'', 
-													Gdk.RGBA(0,0,0,1), 
-													Gdk.RGBA(0,0,0,1),
-													0])
-		account_amount = 0.00
-		for i in self.get_child_accounts(True, self.account_number, tree_parent):
-			account_amount += i[1]
-		self.account_treestore.set_value(tree_parent, 4, account_amount)
+		accounts = ledger.balance_tree(*self.get_period())
+		if self.account_number != None:
+			accounts = [self.find_account(accounts, int(self.account_number))]
+		for account in accounts:
+			self.append_account(None, account, account.name)
 
-	def get_child_accounts (self, is_parent, parent_account, parent_tree):
-		c = DB.cursor()
-		if is_parent == True:
-			c.execute("SELECT is_parent, number, name FROM gl_accounts "
-						"WHERE parent_number = %s ORDER BY number", 
-						(parent_account,))
-			for row in c.fetchall():
-				account_amount = 0.00
-				is_parent = row[0]
-				account_number = row[1]
-				account_name = row[2]
-				tree_parent = self.account_treestore.append(parent_tree, ['', 
-															'', 
-															account_number, 
-															str(account_number) + ' ' +account_name, 
-															0.00, 
-															0.00, 
-															'',
-															Gdk.RGBA(0,0,0,1), 
-															Gdk.RGBA(0,0,0,1),
-															0])
-				for i in self.get_child_accounts (is_parent, account_number, 
-															tree_parent):
-					account_amount += i[1]
-				self.account_treestore.set_value(tree_parent, 4, account_amount)
-				yield account_number, account_amount
-		else:
-			c.execute("SELECT SUM(debits - credits) AS total FROM "
-						"(SELECT COALESCE(SUM(amount),0.00) AS debits "
-							"FROM gl_entries AS ge "
-							"JOIN gl_transactions AS gtl "
-								"ON gtl.id = ge.gl_transaction_id "
-							"JOIN fiscal_years AS fy ON gtl.date_inserted "
-								"BETWEEN fy.start_date AND fy.end_date "
-							"WHERE debit_account = %s AND fy.id IN (%s) ) d, "
-						"(SELECT COALESCE(SUM(amount),0.00) AS credits "
-							"FROM gl_entries AS ge "
-							"JOIN gl_transactions AS gtl "
-								"ON gtl.id = ge.gl_transaction_id "
-							"JOIN fiscal_years AS fy ON gtl.date_inserted "
-								"BETWEEN fy.start_date AND fy.end_date "
-							"WHERE credit_account = %s AND fy.id IN (%s) ) c" % 
-					(parent_account, self.fiscal, parent_account, self.fiscal))
-			for row in c.fetchall():
-				account_amount = abs(row[0])
-				yield parent_account, float(account_amount)
-		c.close()
+	def find_account (self, accounts, number):
+		for account in accounts:
+			if account.number == number:
+				return account
+			found = self.find_account(account.children, number)
+			if found != None:
+				return found
+
+	def append_account (self, parent, account, text):
+		row = self.append_row(parent, '', '', account.number, text,
+								account.amount, Decimal(), '', 0)
+		if account.own != None:
+			self.append_row(row, '', '', account.number,
+							'%s %s, posted to it directly'
+									% (account.number, account.name),
+							account.own, Decimal(), '', 0)
+		for child in account.children:
+			self.append_account(row, child, '%s %s' % (child.number, child.name))
+
+	def append_row (self, parent, date, formatted_date, number, name, amount,
+					balance, other_name, gl_entry_id):
+		'''one row of any of the views; only a balance below zero shows red'''
+		return self.account_treestore.append(parent, [date,
+														formatted_date,
+														number,
+														name,
+														float(amount),
+														float(balance),
+														other_name,
+														BLACK,
+														RED if balance < 0 else BLACK,
+														gl_entry_id])
+
+	def bring_forward (self, start_date):
+		'''the sign of the account and the balance to start from, after putting
+		that on a row of its own. An account that starts the year at zero has no
+		such row, and neither has one that is shown from its first entry'''
+		sign, balance = ledger.account_opening(self.account_number, start_date)
+		if balance == None or self.fiscal == None:
+			return sign, Decimal()
+		self.append_row(None, str(start_date), BROUGHT_FORWARD, 0, '',
+						Decimal(), balance, '', 0)
+		return sign, balance
 
 	#anything after this is the code to show the monthly, daily and individual transaction lines
 
@@ -339,58 +330,17 @@ class GUI:
 		progressbar = self.builder.get_object("progressbar1")
 		progressbar.show()
 		self.account_treestore.clear()
-		balance = 0.00
+		start_date, end_date = self.get_period()
+		sign, balance = self.bring_forward(start_date)
 		c = DB.cursor()
-		c.execute("SELECT gtl.id, gtl.date_inserted::text, "
-					"format_date(gtl.date_inserted), ge.amount, "
-					"debit_account, debits.name, credit_account, "
-					"credits.name, ge.id "
-					"FROM gl_entries AS ge "
-					"JOIN gl_transactions AS gtl "
-						"ON gtl.id = ge.gl_transaction_id "
-					"JOIN fiscal_years AS fy ON gtl.date_inserted "
-						"BETWEEN fy.start_date AND fy.end_date "
-					"LEFT JOIN gl_accounts AS debits "
-						"ON ge.debit_account = debits.number "
-					"LEFT JOIN gl_accounts AS credits "
-						"ON ge.credit_account = credits.number  "
-					"WHERE (credit_account = %s OR debit_account = %s) "
-						"AND fy.id IN (%s) "
-					"ORDER BY gtl.date_inserted, ge.id" %
-					(self.account_number, self.account_number, self.fiscal))
-		tupl = c.fetchall()
-		rows = len(tupl)
-		for index, transaction in enumerate(tupl):
-			if index == 0:
-				index = 0.01
-			progress = index/rows
-			trans_id = transaction[0]
-			date = transaction[1]
-			formatted_date = transaction[2]
-			amount = float(transaction[3])
-			balance += float(transaction[3])
-			debit_account = transaction[4]
-			debit_name = transaction[5]
-			credit_account = transaction[6]
-			credit_name = transaction[7]
-			gl_entry_id = transaction[8]
-			amount_color = Gdk.RGBA(0,0,0,1)
-			balance_color = Gdk.RGBA(0,0,0,1)
-			if balance < 0.00:
-				balance_color = Gdk.RGBA(0.7,0,0,1)
-			parent = self.account_treestore.append (None, [str(date), 
-															formatted_date, 
-															0, 
-															debit_name, 
-															amount, 
-															balance, 
-															credit_name,
-															amount_color, 
-															balance_color,
-															gl_entry_id])
+		lines = ledger.account_lines(self.account_number, start_date, end_date)
+		for index, line in enumerate(lines):
+			trans_id, date, formatted_date, amount, debit_account, debit_name, \
+					credit_account, credit_name, gl_entry_id, effect = line
+			balance += sign * effect
+			parent = self.append_row(None, date, formatted_date, 0, debit_name,
+									amount, balance, credit_name, gl_entry_id)
 			if debit_account == None:
-				amount_color = Gdk.RGBA(0,0,0,1)
-				balance_color = Gdk.RGBA(0,0,0,1)
 				c.execute("SELECT ge.amount, debits.name, ge.id "
 							"FROM gl_entries AS ge "
 							"JOIN gl_transactions AS gtl "
@@ -405,22 +355,9 @@ class GUI:
 				else:
 					self.account_treestore[parent][3] = str(len(tuple_))
 					for row in tuple_:
-						amount = row[0]
-						debit_name = row[1]
-						gl_entry_id = row[2]
-						self.account_treestore.append (parent, ['', 
-																'', 
-																0, 
-																debit_name, 
-																amount, 
-																0.00, 
-																'',
-																amount_color, 
-																balance_color,
-																gl_entry_id])
+						self.append_row(parent, '', '', 0, row[1], row[0],
+										Decimal(), '', row[2])
 			if credit_account == None:
-				amount_color = Gdk.RGBA(0,0,0,1)
-				balance_color = Gdk.RGBA(0,0,0,1)
 				c.execute("SELECT ge.amount, credits.name, ge.id "
 							"FROM gl_entries AS ge "
 							"JOIN gl_transactions AS gtl "
@@ -435,20 +372,9 @@ class GUI:
 				else:
 					self.account_treestore[parent][6] = str(len(tuple_))
 					for row in tuple_:
-						amount = row[0]
-						credit_name = row[1]
-						gl_entry_id = row[2]
-						self.account_treestore.append (parent, ['', 
-																'', 
-																0, 
-																'', 
-																amount, 
-																0.00, 
-																credit_name,
-																amount_color, 
-																balance_color,
-																gl_entry_id])
-			progressbar.set_fraction(progress)
+						self.append_row(parent, '', '', 0, '', row[0],
+										Decimal(), row[1], row[2])
+			progressbar.set_fraction((index + 1) / len(lines))
 			while Gtk.events_pending():
 				Gtk.main_iteration()
 		spinner.stop()
@@ -459,76 +385,12 @@ class GUI:
 		c.close()
 
 	def update_treeview_daily(self, widget = None):
-		if self.account_number == None:
-			return
-		if widget and widget.get_active() == False:
-			return #toggle changed but not active
-		store = self.treeview.get_model()
-		self.treeview.set_model(None)
-		store.clear()
-		amount = Decimal()
-		c = DB.cursor()
-		c.execute("SELECT date_group::text, "
-					"format_date(date_group), "
-					"COALESCE(d.debits,0.00) - COALESCE(c.credits,0.00) "
-					"FROM "
-					"("
-						"(SELECT date_trunc('day', date_inserted)::date "
-						"AS date_group FROM gl_entries "
-						"WHERE credit_account = %s OR debit_account = %s "
-						"GROUP BY date_group"
-						") ge "
-
-						"FULL OUTER JOIN "
-						
-						"(SELECT date_inserted AS date3, "
-						"SUM(amount) AS credits "
-						"FROM gl_entries "
-						"WHERE credit_account = %s GROUP BY date3"
-						") "
-						"c ON date3 = date_group "
-
-						"FULL OUTER JOIN "
-						
-						"(SELECT date_inserted AS date2, "
-						"SUM(amount) AS debits "
-						"FROM gl_entries "
-						"WHERE debit_account = %s GROUP BY date2"
-						") "
-						"d ON date2 = date_group"
-					") "
-					"JOIN fiscal_years AS fy ON date_group "
-						"BETWEEN fy.start_date AND fy.end_date "
-						"AND fy.id IN (%s)"
-				"ORDER BY 1" % 
-							(self.account_number, self.account_number,
-							self.account_number, self.account_number,
-							self.fiscal))
-		for row in c.fetchall():
-			date = row[0]
-			formatted_date = row[1]
-			balance = row[2]
-			amount += balance
-			amount_color = Gdk.RGBA(0,0,0,1)
-			balance_color = Gdk.RGBA(0,0,0,1)
-			self.account_treestore.append (None,[	date,
-													formatted_date,
-													0,
-													'', 
-													float(balance), 
-													float(amount), 
-													'', 
-													amount_color, 
-													balance_color,
-													0
-												])
-			while Gtk.events_pending():
-				Gtk.main_iteration()
-		c.close()
-		self.treeview.set_model(store)
-		GLib.timeout_add(10, self.scroll_window_to_bottom )
+		self.update_treeview_by_period('day', widget)
 
 	def update_treeview_monthly(self, widget = None):
+		self.update_treeview_by_period('month', widget)
+
+	def update_treeview_by_period (self, period, widget):
 		if self.account_number == None:
 			return
 		if widget and widget.get_active() == False:
@@ -536,67 +398,15 @@ class GUI:
 		store = self.treeview.get_model()
 		self.treeview.set_model(None)
 		store.clear()
-		amount = Decimal()
-		c = DB.cursor()
-		c.execute("SELECT date_group::text, "
-					"format_date(date_group), "
-					"COALESCE(d.debits,0.00) - COALESCE(c.credits,0.00) "
-					"FROM "
-					"("
-						"(SELECT date_trunc('month', date_inserted)::date "
-						"AS date_group FROM gl_entries "
-						"WHERE credit_account = %s OR debit_account = %s "
-						"GROUP BY date_group"
-						") ge "
-
-						"FULL OUTER JOIN "
-						
-						"(SELECT date_trunc('month',date_inserted) AS date2, "
-						"SUM(amount) AS debits "
-						"FROM gl_entries "
-						"WHERE debit_account = %s GROUP BY date2"
-						") "
-						"d ON date2 = date_group "
-
-						"FULL OUTER JOIN "
-						
-						"(SELECT date_trunc('month',date_inserted) AS date3, "
-						"SUM(amount) AS credits "
-						"FROM gl_entries "
-						"WHERE credit_account = %s GROUP BY date3"
-						") "
-						"c ON date3 = date_group "
-					") "
-					"JOIN fiscal_years AS fy ON date_group "
-						"BETWEEN fy.start_date AND fy.end_date "
-						"AND fy.id IN (%s) "
-				"ORDER BY 1" % 
-							(self.account_number, self.account_number,
-							self.account_number, self.account_number,
-							self.fiscal))
-		for row in c.fetchall():
-			date = row[0]
-			formatted_date = row[1]
-			balance = row[2]
-			amount += balance
-			amount_color = Gdk.RGBA(0,0,0,1)
-			balance_color = Gdk.RGBA(0,0,0,1)
-			store.append (None,[	date, 
-													formatted_date,
-													0, 
-													'', 
-													float(balance), 
-													float(amount), 
-													'', 
-													amount_color, 
-													balance_color,
-													0
-												])
+		start_date, end_date = self.get_period()
+		sign, balance = self.bring_forward(start_date)
+		for date, formatted_date, effect in ledger.account_periods(
+							self.account_number, start_date, end_date, period):
+			balance += sign * effect
+			self.append_row(None, date, formatted_date, 0, '', sign * effect,
+							balance, '', 0)
 			while Gtk.events_pending():
 				Gtk.main_iteration()
-		c.close()
 		self.treeview.set_model(store)
 		GLib.timeout_add(10, self.scroll_window_to_bottom )
-
-
 

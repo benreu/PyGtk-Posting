@@ -20,6 +20,10 @@
   <link xref="fiscal_years"/>). <gui>Income :</gui> is revenue less expenses.
   <gui>Refresh profit/loss</gui> reads the books again.</p>
 
+  <p>An account that got back more than was spent on it, such as one for refunds,
+  shows a minus and comes off the total above it. Entries posted to a parent
+  account itself have a row of their own under it.</p>
+
   <p>Check <gui>Total</gui> on accounts to add up just those, in the total
   under each list: for instance, all sales accounts together. Checking a parent
   account counts it with everything under it.</p>

@@ -21,18 +21,33 @@
   ledger entries of one account.</p>
 
   <steps>
-    <item><p>Choose the account. For a parent account, its sub-accounts are
-    included.</p></item>
+    <item><p>Choose the account. A parent account lists the totals of its
+    sub-accounts; double click one to see its entries.</p></item>
     <item><p>Choose the <gui>Fiscal</gui> year, or check <gui>All</gui> for
-    every year.</p></item>
+    every entry there is.</p></item>
     <item><p>Show the entries <gui>Monthly</gui> or <gui>Daily</gui>, added up
     by month or day, or <gui>Individually</gui>, with a running
     <gui>Balance</gui>.</p></item>
   </steps>
 
+  <p>An entry belongs to the year of its own date, the same as in <link
+  xref="profit_loss_report"/> and <link xref="trial_balance"/>. That can be
+  another year than that of the document it came from: an invoice posted in
+  December and paid in January has its income in January, when the books are on
+  cash basis.</p>
+
+  <p>What an account grows by is added to the balance, and the rest taken off.
+  Debits add to assets and expenses; credits add to income, liabilities and
+  equities. A balance in red is below zero, for instance a credit card paid off
+  by more than was on it. An asset, liability or equity account starts the year
+  from the balance it had, <gui>Brought forward</gui>; income and expenses start
+  every year at zero.</p>
+
   <p><gui>Accounts summary</gui> (<keyseq><key>Ctrl</key><key>N</key></keyseq>)
-  lists the totals of every account instead; double click one to see its
-  entries. <gui>Refresh</gui> reloads.</p>
+  lists the totals of every account instead, for the same year: the balance at
+  the end of it, or for income and expenses what the year brought. Double click
+  an account to see its entries. Entries posted to a parent account itself have a
+  row of their own under it. <gui>Refresh</gui> reloads.</p>
 
   <p>To find out where entries came from, select several (hold
   <key>Ctrl</key>) and choose <gui>GL entry lookup</gui> from the menu that
