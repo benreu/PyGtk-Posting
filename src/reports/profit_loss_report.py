@@ -19,6 +19,7 @@ from gi.repository import Gtk
 import os
 from db_connection import DB
 from constants import ui_directory
+import open_file
 import user_manual
 from decimal import Decimal
 
@@ -177,7 +178,8 @@ class ProfitLossReportGUI(Gtk.Builder):
 		if response != Gtk.ResponseType.ACCEPT:
 			return
 		selected_file = dialog.get_filename()
-		with open(selected_file, 'w') as csvfile:
+		with open_file.chosen_file(selected_file), \
+								open(selected_file, 'w') as csvfile:
 			exportfile = csv.writer(csvfile, 
 									delimiter=',',
 									quotechar='|', 
@@ -260,7 +262,8 @@ class ProfitLossReportGUI(Gtk.Builder):
 		if response != Gtk.ResponseType.ACCEPT:
 			return
 		selected_file = dialog.get_filename()
-		with open(selected_file, 'w') as csvfile:
+		with open_file.chosen_file(selected_file), \
+								open(selected_file, 'w') as csvfile:
 			exportfile = csv.writer(csvfile, 
 									delimiter=',',
 									quotechar='|', 

@@ -15,9 +15,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-import subprocess
 from db_connection import DB
 from constants import template_dir
+import open_file
 from invoice.invoice_create import Item
 
 
@@ -106,13 +106,12 @@ class Setup:
             item.remark = i[5]
             items.append(item)
 
-        # never "/tmp/<invoices.name>.pdf" - that is the invoice's own file, and
-        # invoice_create.post () reads that exact path back into invoices.pdf_data.
+        # not the invoice's own name, as both may be open side by side.
         # invoices.name defaults to '', so fall back to the id for a sane filename
         stem = invoice_name or ("Inv_%s" % self.invoice_id)
         self.document_name = stem + "_packing_list"
         self.document_pdf = self.document_name + ".pdf"
-        self.packing_list_pdf = "/tmp/" + self.document_pdf
+        self.packing_list_pdf = open_file.new_path(self.document_pdf)
 
         cursor.close()
         DB.rollback()  # before the render: WeasyPrint must not hold a snapshot open
@@ -132,4 +131,4 @@ class Setup:
         weasyprint.HTML(string=self.html).write_pdf(self.packing_list_pdf)
 
     def view(self):
-        subprocess.Popen(["xdg-open", self.packing_list_pdf])
+        open_file.view_file(None, self.packing_list_pdf)

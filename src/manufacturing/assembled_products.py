@@ -19,6 +19,7 @@ from gi.repository import Gtk, Gdk, GLib
 import os, sys
 from db_connection import DB, broadcaster
 from constants import ui_directory, PRODUCT_LOCK_CLASSID
+import open_file
 import gui_utils
 import user_manual
 import calculator
@@ -155,7 +156,8 @@ class AssembledProductsGUI:
 		selected_file = dialog.get_filename()
 		vendor_id = self.builder.get_object('vendor_combo').get_active_id()
 		c = DB.cursor()
-		with open(selected_file, 'w') as csvfile:
+		with open_file.chosen_file(selected_file), \
+								open(selected_file, 'w') as csvfile:
 			exportfile = csv.writer(	csvfile, 
 										delimiter=',',
 										quotechar='|', 

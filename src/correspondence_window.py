@@ -35,9 +35,9 @@ gets it from there: what opens is provably the bytes that were attached.'''
 
 from gi.repository import Gtk, GLib
 from datetime import date, datetime, timedelta
-import os, subprocess, tempfile
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import open_file
 from sqlite_utils import get_apsw_connection
 from dateutils import DateTimeCalendar
 import user_manual
@@ -458,13 +458,7 @@ class CorrespondenceGUI (Gtk.Builder):
 								"with one; this record has not kept it."
 								% name)
 			return
-		# left in /tmp like every other preview in this program, so the viewer
-		# can keep the file open after this returns
-		directory = tempfile.mkdtemp(prefix = "posting_mail_")
-		path = os.path.join(directory, "%s.pdf" % name.replace('/', '_'))
-		with open(path, 'wb') as pdf_file:
-			pdf_file.write(bytes(row[0]))
-		subprocess.Popen(["xdg-open", path])
+		open_file.view_bytes(self.window, "%s.pdf" % name, row[0])
 
 	def show_message (self, text):
 		dialog = Gtk.MessageDialog(message_type = Gtk.MessageType.WARNING,

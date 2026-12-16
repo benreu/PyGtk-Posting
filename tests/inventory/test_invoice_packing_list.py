@@ -98,6 +98,7 @@ class PackingListTest(harness.DBTestCase):
 	def remove_pdf(self, path):
 		if os.path.exists(path):
 			os.remove(path)
+			os.rmdir(os.path.dirname(path))
 
 	def menuitem(self, gui):
 		return gui.builder.get_object('packing_list_menuitem')
@@ -161,29 +162,29 @@ class PackingListTest(harness.DBTestCase):
 		self.assertEqual(after, before) # the row was not UPDATEd at all
 
 	def test_the_file_never_collides_with_the_invoice_pdf(self):
-		'''invoice_create writes /tmp/<invoices.name>.pdf and its post () reads
-		that exact path back into invoices.pdf_data, see invoice_create.py:168'''
-		setup = self.sheet()
+		'''invoice_create writes its own <invoices.name>.pdf and its post ()
+		reads that back into invoices.pdf_data'''
+		setup, other = self.sheet(), self.sheet()
 		self.assertTrue(setup.packing_list_pdf.endswith('_packing_list.pdf'))
-		self.assertNotEqual(setup.packing_list_pdf,
-							'/tmp/%s.pdf' % self.invoice_name)
+		self.assertNotEqual(os.path.dirname(setup.packing_list_pdf),
+							os.path.dirname(other.packing_list_pdf))
 
 	def test_a_nameless_invoice_still_gets_a_file(self):
 		self.cursor.execute("UPDATE invoices SET name = '' WHERE id = %s",
 							(self.invoice_id,))
 		self.DB.commit()
 		setup = self.sheet()
-		self.assertEqual(setup.packing_list_pdf,
-							'/tmp/Inv_%s_packing_list.pdf' % self.invoice_id)
+		self.assertEqual(os.path.basename(setup.packing_list_pdf),
+							'Inv_%s_packing_list.pdf' % self.invoice_id)
 		self.assertTrue(os.path.exists(setup.packing_list_pdf))
 
 	def test_the_pdf_is_written_and_opened(self):
-		with mock.patch('invoice.packing_list.subprocess.Popen') as popen:
+		with mock.patch('open_file.view_file') as view:
 			setup = self.sheet()
 			setup.view ()
 		with open(setup.packing_list_pdf, 'rb') as f:
 			self.assertEqual(f.read(4), b'%PDF')
-		popen.assert_called_once_with(["xdg-open", setup.packing_list_pdf])
+		view.assert_called_once_with(None, setup.packing_list_pdf)
 
 	def test_the_sheet_carries_no_money(self):
 		html = self.sheet().html

@@ -17,9 +17,9 @@
 
 
 from gi.repository import Gtk
-import subprocess
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/reports/time_clock_project.ui"
@@ -182,12 +182,10 @@ class GUI:
 					employees = employees, company = company, 
 					document = document)
 		from py3o.template import Template #import for every use or there is an error about invalid magic header numbers
-		time_file = "/tmp/employee_time.odt"
-		time_file_pdf = "/tmp/employee_time.pdf"
+		time_file = open_file.new_path("employee_time.odt")
 		t = Template(template_dir+"/employee_time.odt", time_file, True)
 		t.render(data) #the self.data holds all the info of the invoice
-		subprocess.call(['odt2pdf', time_file])
-		subprocess.Popen(['soffice', time_file])
+		open_file.edit_document(self.window, time_file)
 		DB.rollback()
 		c.close()
 

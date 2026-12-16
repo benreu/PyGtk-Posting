@@ -16,9 +16,9 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import subprocess
 from db_connection import DB
 from constants import ui_directory, CONTACT_FILES_LOCK_CLASSID
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/contact_edit_files.ui"
@@ -85,11 +85,7 @@ class ContactEditFilesGUI(Gtk.Builder):
 		cursor.execute("SELECT file_data, name FROM files "
 							"WHERE id = %s", (file_id,))
 		for row in cursor.fetchall():
-			pdf_data = row[0]
-			pdf_path = "/tmp/%s" % row[1]
-			with open(pdf_path,'wb') as f:
-				f.write(pdf_data)
-			subprocess.Popen(["xdg-open", pdf_path])
+			open_file.view_bytes(self.window, row[1], row[0])
 		cursor.close()
 
 	def delete_file_clicked (self, button):
@@ -131,7 +127,7 @@ class ContactEditFilesGUI(Gtk.Builder):
 		dialog.hide()
 		if result == Gtk.ResponseType.ACCEPT:
 			path = dialog.get_filename()
-			with open(path,'rb') as f:
+			with open_file.chosen_file(path), open(path,'rb') as f:
 				data = f.read()
 			split_filename = path.split("/")
 			name = split_filename[-1]

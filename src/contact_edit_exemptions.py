@@ -18,6 +18,7 @@
 from gi.repository import Gtk
 from db_connection import DB
 from constants import ui_directory, CONTACT_TAX_EXEMPTIONS_LOCK_CLASSID
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/contact_edit_exemptions.ui"
@@ -141,11 +142,7 @@ class ContactEditExemptionsGUI(Gtk.Builder):
 		cursor.execute("SELECT pdf_data FROM customer_tax_exemptions "
 							"WHERE id = %s", (customer_exemption_id,))
 		for row in cursor.fetchall():
-			pdf_data = row[0]
-			with open("/tmp/exemption.pdf",'wb') as f:
-				f.write(pdf_data)
-			import subprocess
-			subprocess.Popen(["xdg-open", "/tmp/exemption.pdf"])
+			open_file.view_bytes(self.window, "exemption.pdf", row[0])
 		cursor.close()
 
 	def close_clicked (self, button):

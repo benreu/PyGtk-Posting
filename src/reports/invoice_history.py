@@ -18,9 +18,9 @@
 
 from gi.repository import Gtk, Gdk
 from decimal import Decimal
-import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, is_admin
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/reports/invoice_history.ui"
@@ -101,15 +101,8 @@ class InvoiceHistoryGUI(Gtk.Builder):
 		cursor.execute("SELECT name, pdf_data FROM invoices "
 							"WHERE id = %s", (file_id,))
 		for row in cursor.fetchall():
-			file_name = row[0]
-			if file_name == None:
-				cursor.close()
-				return
-			file_data = row[1]
-			f = open("/tmp/" + file_name,'wb')
-			f.write(file_data)
-			subprocess.call("xdg-open /tmp/" + str(file_name), shell = True)
-			f.close()
+			open_file.view_bytes(self.window, row[0] or "this invoice",
+																	row[1])
 		cursor.close()
 		DB.rollback()
 		
@@ -150,15 +143,8 @@ class InvoiceHistoryGUI(Gtk.Builder):
 		cursor.execute("SELECT name, pdf_data FROM invoices "
 							"WHERE id = %s", (invoice_id,))
 		for row in cursor.fetchall():
-			file_name = row[0]
-			if file_name == None:
-				cursor.close()
-				return
-			file_data = row[1]
-			f = open("/tmp/" + file_name,'wb')
-			f.write(file_data)
-			subprocess.call(["xdg-open", "/tmp/%s" % file_name])
-			f.close()
+			open_file.view_bytes(self.window, row[0] or "this invoice",
+																	row[1])
 		cursor.close()
 		DB.rollback()
 

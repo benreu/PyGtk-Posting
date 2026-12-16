@@ -19,10 +19,11 @@
 from gi.repository import Gtk, GLib
 from dateutils import DateTimeCalendar
 import psycopg2
-import subprocess, os
+import os
 import barcode_generator, zebra, admin_utils
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/product_serial_numbers.ui"
@@ -457,12 +458,11 @@ class ProductSerialNumbersGUI(Gtk.Builder):
 		label.barcode = barcode
 		head, template_name = os.path.split(template)
 		from py3o.template import Template
-		label_file = os.path.join("/tmp", template_name)
+		label_file = open_file.new_path(template_name)
 		t = Template(template, label_file)
 		data = dict(label = label)
 		t.render(data)
-		for i in range(label_qty):
-			subprocess.call(["soffice", "--headless", "-p", label_file])
+		open_file.print_document(label_file, label_qty)
 
 	def treeview_button_release_event (self, widget, event):
 		if event.button != 3:

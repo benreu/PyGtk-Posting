@@ -25,8 +25,10 @@
     <item><p>Select the payment.</p></item>
     <item><p>Click <gui>Generate payment receipt</gui> to open the receipt in
     LibreOffice, where it can be changed before printing.</p></item>
-    <item><p>Or click <gui>Post payment receipt</gui> to keep a copy of the
-    receipt with the payment and print it.</p></item>
+    <item><p>Or click <gui>Post payment receipt</gui> to print the receipt and
+    keep a copy of it with the payment. As with an invoice, checking
+    <gui>Cancel printing and posting</gui> in the print dialog stops
+    both.</p></item>
   </steps>
 
   <p><gui>View payment receipt</gui> opens the copy kept with the selected

@@ -10,7 +10,7 @@
 # contacts sharing an address must not see each other's mail.
 #
 # Nothing here reaches a mail server, and nothing opens a pdf viewer:
-# subprocess.Popen is mocked in every test that could.
+# open_file.view_file is mocked in every test that could.
 
 import os, sys, unittest
 from unittest import mock
@@ -306,8 +306,7 @@ class OpenTheDocumentTest (CorrespondenceTestCase):
 
 	def setUp (self):
 		CorrespondenceTestCase.setUp(self)
-		self.popen = mock.patch.object(correspondence_window.subprocess,
-										'Popen').start()
+		self.view = mock.patch('open_file.view_file').start()
 		self.addCleanup(mock.patch.stopall)
 
 	def choose (self, gui, kind):
@@ -344,7 +343,7 @@ class OpenTheDocumentTest (CorrespondenceTestCase):
 		self.selected(gui, self.invoice_message)
 		self.choose(gui, 'Invoice')
 		gui.open_clicked(None)
-		path = self.popen.call_args.args[0][1]
+		path = self.view.call_args.args[1]
 		self.cursor.execute("SELECT pdf_data FROM invoices WHERE id = %s",
 							(self.invoice_id,))
 		with open(path, 'rb') as written:
@@ -355,7 +354,7 @@ class OpenTheDocumentTest (CorrespondenceTestCase):
 		self.selected(gui, self.invoice_message)
 		self.choose(gui, 'Invoice')
 		gui.open_clicked(None)
-		self.assertEqual(self.popen.call_args.args[0][0], 'xdg-open')
+		self.view.assert_called_once()
 
 	def test_an_invoice_with_no_saved_pdf_says_so_and_opens_nothing (self):
 		self.cursor.execute("UPDATE invoices SET pdf_data = NULL WHERE id = %s",
@@ -366,7 +365,7 @@ class OpenTheDocumentTest (CorrespondenceTestCase):
 		self.choose(gui, 'Invoice')
 		with mock.patch.object(gui, 'show_message') as said:
 			gui.open_clicked(None)
-		self.assertFalse(self.popen.called)
+		self.assertFalse(self.view.called)
 		self.assertIn('nothing to open', said.call_args.args[0])
 
 	def test_a_slash_in_the_name_does_not_make_a_directory (self):
@@ -377,7 +376,7 @@ class OpenTheDocumentTest (CorrespondenceTestCase):
 		self.selected(gui, self.invoice_message)
 		self.choose(gui, 'Invoice')
 		gui.open_clicked(None)
-		self.assertTrue(os.path.exists(self.popen.call_args.args[0][1]))
+		self.assertTrue(os.path.exists(self.view.call_args.args[1]))
 
 
 class RefreshTest (CorrespondenceTestCase):

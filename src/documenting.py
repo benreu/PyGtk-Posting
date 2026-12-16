@@ -15,13 +15,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-import os, sys, subprocess, time, psycopg2
+import sys, time, psycopg2
 from time import strftime
 from decimal import Decimal
 from datetime import datetime, timedelta
 import printing
 from db_connection import DB
 from constants import template_dir
+import open_file
 
 items = list()
 class Item(object):#this is used by py3o library see their example for more info
@@ -120,29 +121,30 @@ class Setup():
 
 	def view(self):
 		from py3o.template import Template 
-		purchase_order_file = "/tmp/" + self.document_odt
-		t = Template(template_dir+"/document_template.odt", purchase_order_file , True)
+		document_file = open_file.new_path(self.document_odt)
+		t = Template(template_dir+"/document_template.odt", document_file , True)
 		t.render(self.data) #the self.data holds all the info of the purchase_order
-		subprocess.Popen("libreoffice " + purchase_order_file, shell = True)
+		open_file.edit_document(None, document_file)
 
 	def print_dialog(self, window):
 		from py3o.template import Template 
-		purchase_order_file = "/tmp/" + self.document_odt
-		t = Template(template_dir+"/document_template.odt", purchase_order_file , True)
+		document_file = open_file.new_path(self.document_odt)
+		t = Template(template_dir+"/document_template.odt", document_file , True)
 		t.render(self.data)  #the self.data holds all the info of the purchase_order
-		subprocess.call("odt2pdf " + purchase_order_file, shell = True)
+		self.document_pdf_file = open_file.convert_to_pdf(document_file)
 		p = printing.Operation(settings_file = "document")
 		p.set_parent(window)
-		p.set_file_to_print ("/tmp/" + self.document_pdf)
+		p.set_file_to_print (self.document_pdf_file)
 		return p.print_dialog ()
 		
 	def print_directly(self):
 		from py3o.template import Template #import for every purchase order or there is an error about invalid magic header numbers
-		purchase_order_file = "/tmp/" + self.document_odt
-		t = Template(template_dir+"/document_template.odt", purchase_order_file , True)
+		document_file = open_file.new_path(self.document_odt)
+		t = Template(template_dir+"/document_template.odt", document_file , True)
 		t.render(self.data)
-		subprocess.Popen("libreoffice --nologo --headless -p " + purchase_order_file, shell = True)
-		subprocess.call("odt2pdf " + purchase_order_file, shell = True)
+		# the one that can fail first: it is what gets posted
+		self.document_pdf_file = open_file.convert_to_pdf(document_file)
+		open_file.print_document(document_file)
 		self.store = []
 
 	# There is no email() here any more. It shelled out to thunderbird, said
@@ -153,8 +155,7 @@ class Setup():
 
 	def post(self, document_id):
 		cursor = DB.cursor()
-		document = "/tmp/" + self.document_pdf		
-		f = open(document,'rb')
+		f = open(self.document_pdf_file,'rb')
 		dat = f.read()
 		binary = psycopg2.Binary(dat)
 		f.close()

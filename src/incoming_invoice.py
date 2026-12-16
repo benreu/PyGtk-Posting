@@ -23,10 +23,11 @@ from check_writing import get_written_check_amount_text, get_check_number
 from db import transactor
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import open_file
 import gui_utils, calculator
 import user_manual
 from accounts import expense_list, expense_tree
-import subprocess, printing
+import printing
 
 
 class Item(object):#this is used by py3o library see their example for more info
@@ -475,13 +476,12 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		provider = Item()
 		for line in cursor.fetchall():
 			provider.name = line[0]
-			provider.pay_to = line[1]
+			provider.pay_to = line[1] or line[0] # checks_payable_to defaults to ''
 			provider.street = line[2]
 			provider.city = line[3]
 			provider.state = line[4]
 			provider.zip = line[5]
 			provider.phone = line[6]
-			pay_to = line[1].split()[0]
 		cursor.close()
 		items = list()
 				
@@ -498,13 +498,12 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		check.amount_text = get_written_check_amount_text (total)
 		from py3o.template import Template
 		data = dict(contact = provider, check = check, items = items )
-		self.tmp_file = "/tmp/check" + pay_to +".odt"
-		self.tmp_file_pdf = "/tmp/check" + pay_to + ".pdf"
-		t = Template(template_dir+"/vendor_check_template.odt", self.tmp_file, True)
+		check_file = open_file.new_path("check.odt")
+		t = Template(template_dir+"/vendor_check_template.odt", check_file, True)
 		t.render(data)
-		subprocess.call(["odt2pdf", self.tmp_file])
+		check_pdf = open_file.convert_to_pdf(check_file)
 		p = printing.Operation(settings_file = 'Vendor_check')
-		p.set_file_to_print(self.tmp_file_pdf)
+		p.set_file_to_print(check_pdf)
 		p.set_parent(self.window)
 		result = p.print_dialog()
 		if result != "user canceled":

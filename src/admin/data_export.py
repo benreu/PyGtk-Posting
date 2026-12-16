@@ -16,9 +16,10 @@
 # with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import xlsxwriter, subprocess
+import xlsxwriter
 from db_connection import DB
 from constants import ui_directory
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/admin/data_export.ui"
@@ -31,9 +32,9 @@ class DataExportUI:
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
 
-		window = self.builder.get_object('window1')
-		user_manual.bind_f1(window, "data_export")
-		window.show_all()
+		self.window = self.builder.get_object('window1')
+		user_manual.bind_f1(self.window, "data_export")
+		self.window.show_all()
 
 	def contacts_page_clicked (self, button):
 		stack = self.builder.get_object('main_stack')
@@ -108,8 +109,9 @@ class DataExportUI:
 			if not filename.endswith('.xls'):
 				filename = filename + '.xls'
 			treeview = self.builder.get_object('product_treeview')
-			self.write_xls (filename, treeview, "Products")
-		subprocess.Popen(['soffice', filename])
+			with open_file.chosen_file(filename), open(filename, 'wb') as f:
+				self.write_xls (f, treeview, "Products")
+			open_file.edit_document(self.window, filename)
 
 	def export_contacts_clicked (self, button):
 		chooser = self.builder.get_object('export_file_chooser')
@@ -120,11 +122,12 @@ class DataExportUI:
 			if not filename.endswith('.xls'):
 				filename = filename + '.xls'
 			treeview = self.builder.get_object('contact_treeview')
-			self.write_xls (filename, treeview, "Contacts")
-		subprocess.Popen(['soffice', filename])
+			with open_file.chosen_file(filename), open(filename, 'wb') as f:
+				self.write_xls (f, treeview, "Contacts")
+			open_file.edit_document(self.window, filename)
 
-	def write_xls(self, file_name, treeview, sheet_name):
-		book = xlsxwriter.Workbook(file_name)
+	def write_xls(self, f, treeview, sheet_name):
+		book = xlsxwriter.Workbook(f)
 		sheet = book.add_worksheet(sheet_name)
 		for index, column in enumerate(treeview.get_columns()):
 			title = column.get_title()

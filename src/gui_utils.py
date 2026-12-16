@@ -28,6 +28,17 @@ is: text.'''
 from gi.repository import Gtk, GLib, Pango
 
 
+class UserError (Exception):
+	'''Stops what is being done, with what to tell the user about it.
+
+	For what can go wrong without anything being wrong with Posting, found out
+	where there is no window to say it on: the program that makes a PDF is not
+	installed, deep inside the posting of a check. A handler that does not catch
+	it ends there, as with any error, so nothing after it is posted and what was
+	not saved is rolled back. traceback_handler shows the text on its own, not
+	as a fault to report.'''
+
+
 def message (parent, message_type, text):
 	"a dialog with text in it, as it is"
 	dialog = Gtk.MessageDialog(transient_for = parent, modal = True,

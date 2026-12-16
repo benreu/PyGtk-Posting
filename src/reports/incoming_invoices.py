@@ -17,10 +17,11 @@
 
 
 from gi.repository import Gtk, GLib
-import subprocess, psycopg2
+import psycopg2
 from decimal import Decimal
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import open_file
 import user_manual
 from accounts import expense_tree
 import admin_utils
@@ -105,11 +106,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 							"WHERE id = %s "
 							"AND attached_pdf IS NOT NULL", (file_id,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/Attachment.pdf"
-			file_data = row[0]
-			with open(file_name,'wb') as f:
-				f.write(file_data)
-				subprocess.call(["xdg-open", file_name])
+			open_file.view_bytes(self.window, "Attachment.pdf", row[0])
 			DB.rollback()
 			break
 		else: # no pdf found, give the user the option to attach one

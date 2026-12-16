@@ -83,12 +83,25 @@ class LoanPaymentTest(DBTestCase):
 				return
 		self.fail('account %s is not in the window' % number)
 
+	def convert(self, odt):
+		return odt.replace('.odt', '.pdf')
+
+	def test_a_check_that_is_not_made_is_not_posted(self):
+		"the previous check was printed instead, and this one posted"
+		from gui_utils import UserError
+		gui = self.window()
+		with mock.patch.object(self, 'convert', side_effect = UserError('no')):
+			with self.assertRaises(UserError):
+				self.click(gui, 'print_check_clicked')
+		self.assertEqual(self.payments(), [])
+
 	def click(self, gui, handler, result = Gtk.PrintOperationResult.APPLY):
 		'''click a check button with the check stubbed out, so no odt is
 		rendered and no print dialog opens'''
 		with mock.patch('printing.Operation') as Operation, \
 				mock.patch('py3o.template.Template') as Template, \
-				mock.patch('subprocess.call') as call, \
+				mock.patch('open_file.convert_to_pdf',
+							side_effect = self.convert) as call, \
 				mock.patch.object(gui.window, 'destroy') as destroy:
 			Operation.return_value.print_dialog.return_value = result
 			getattr(gui, handler)(None)
@@ -117,8 +130,8 @@ class LoanPaymentTest(DBTestCase):
 		gui = self.window()
 		destroy = self.click(gui, 'print_check_clicked')
 		self.Operation.assert_called_once_with(settings_file = 'Vendor_check')
-		odt = self.call.call_args[0][0][1]
-		self.assertEqual(self.call.call_args[0][0], ['odt2pdf', odt])
+		odt = self.call.call_args[0][0]
+		self.assertEqual(self.Template.call_args[0][1], odt)
 		self.Operation.return_value.set_file_to_print.assert_called_once_with(
 											odt.replace('.odt', '.pdf'))
 		self.assertEqual(self.payments(),

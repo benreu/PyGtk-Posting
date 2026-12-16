@@ -16,8 +16,9 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import xlsxwriter, subprocess
+import xlsxwriter
 from constants import ui_directory
+import open_file
 
 UI_FILE = ui_directory + "/reports/export_to_xls.ui"
 
@@ -36,11 +37,17 @@ class ExportToXlsGUI (Gtk.Builder):
 			self.filename = file_dialog.get_filename()
 			if not self.filename.endswith('.xls'):
 				self.filename = self.filename + '.xls'
-			self.save_to_xls ()
+			try:
+				with open_file.chosen_file(self.filename), \
+										open(self.filename, 'wb') as f:
+					self.save_to_xls (f)
+			finally:
+				file_dialog.hide()
+			open_file.edit_document(parent_window, self.filename)
 		file_dialog.hide()
 
-	def save_to_xls (self):
-		book = xlsxwriter.Workbook(self.filename)
+	def save_to_xls (self, f):
+		book = xlsxwriter.Workbook(f)
 		sheet = book.add_worksheet("Report")
 		index = 0
 		columns = list()
@@ -66,7 +73,6 @@ class ExportToXlsGUI (Gtk.Builder):
 				Gtk.main_iteration()
 		progressbar.set_fraction(1.00)
 		book.close()
-		subprocess.Popen(['soffice', self.filename])
 
 
 

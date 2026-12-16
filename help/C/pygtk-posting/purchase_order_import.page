@@ -32,8 +32,9 @@
 
   <note><p>The file's rows are matched to the order's lines by position: the
   first row goes to line 1, the second to line 2, and so on. The file must
-  list the products in the same order as the purchase order, with no more
-  rows than it has lines.</p></note>
+  list the products in the same order as the purchase order. When it has more
+  rows than the order has lines, nothing is taken over and a message says so;
+  add the missing lines to the order first.</p></note>
 
   <p><gui>Reload PO</gui> shows the order's lines as they are saved, undoing
   an import that was not saved.</p>

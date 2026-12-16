@@ -17,10 +17,11 @@ from gi.repository import Gtk, GLib
 from db import transactor
 from inventory import inventorying
 from dateutils import DateTimeCalendar
-import subprocess, decimal, tempfile, os, shutil, psycopg2
+import decimal, tempfile, os, shutil, psycopg2
 
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import open_file
 import user_manual
 from sqlite_utils import get_apsw_connection
 import logging
@@ -284,9 +285,7 @@ class GUI (Gtk.Builder):
 			if pdf_row is None:
 				return
 			file_name = "%s_reprint_%s.pdf" % (invoice_name, reprint_id)
-			with open("/tmp/" + file_name, 'wb') as f:
-				f.write(bytes(pdf_row[0]))
-			subprocess.call("xdg-open /tmp/" + file_name, shell=True)
+			open_file.view_bytes(self.window, file_name, pdf_row[0])
 
 		view_button.connect("clicked", on_view_clicked)
 		close_button.connect("clicked", lambda _: history_window.destroy())
@@ -422,12 +421,7 @@ class GUI (Gtk.Builder):
 			cursor.execute("SELECT name, pdf_data FROM invoices "
 								"WHERE id = %s", (invoice_id,))
 			for cell in cursor.fetchall():
-				file_name = cell[0] + ".pdf"
-				file_data = cell[1]
-				f = open("/tmp/" + file_name,'wb')
-				f.write(file_data)
-				subprocess.call("xdg-open /tmp/" + str(file_name), shell = True)
-				f.close()
+				open_file.view_bytes(self.window, cell[0] + ".pdf", cell[1])
 			cursor.close()
 			DB.rollback()
 
@@ -601,7 +595,7 @@ class GUI (Gtk.Builder):
 			GLib.idle_add(_enable)
 
 		def on_view_clicked(_):
-			subprocess.Popen(["xdg-open", pdf_result[0]])
+			open_file.view_file(progress_window, pdf_result[0])
 
 		def on_email_clicked(_):
 			import emailing
@@ -700,7 +694,8 @@ class GUI (Gtk.Builder):
 					output_page.merge_page(PdfReader(border_buf).pages[0])
 				safe_name = "".join(ch if ch.isalnum() or ch in (' ', '_', '-') else '_'
 									for ch in customer_name).strip()
-				output_path = "/tmp/%s_unpaid_invoices.pdf" % safe_name
+				output_path = open_file.new_path(
+										"%s_unpaid_invoices.pdf" % safe_name)
 				log("Saving PDF...")
 				# kept in memory as well as on disk: View PDF wants a path to
 				# hand to xdg-open, and the email takes the bytes, so nothing

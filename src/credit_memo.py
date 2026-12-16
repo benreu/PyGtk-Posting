@@ -582,7 +582,11 @@ class CreditMemoGUI:
 		# the print dialog runs a main loop of its own, so the button goes
 		# insensitive first or a second click re-enters here and prints again
 		button.set_sensitive(False)
-		result = self.credit_memo_template.print_pdf(self.window)
+		try:
+			result = self.credit_memo_template.print_pdf(self.window)
+		except gui_utils.UserError:
+			button.set_sensitive(True) # to try again
+			raise
 		if result == "user canceled":
 			# the print dialog is where the memo can still be called off, the
 			# same place invoice_window gives up on posting a sale

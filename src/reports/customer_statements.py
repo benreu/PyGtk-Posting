@@ -17,9 +17,9 @@
 
 
 from gi.repository import Gtk, GdkPixbuf, Gdk
-import subprocess
 from db_connection import DB
 from constants import ui_directory
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/reports/customer_statements.ui"
@@ -76,15 +76,8 @@ class StatementsGUI:
 		cursor.execute("SELECT name, pdf FROM statements "
 							"WHERE id = %s", (statement_id,))
 		for row in cursor.fetchall():
-			file_name = row[0]
-			if file_name == None:
-				cursor.close()
-				return
-			statement_file = "/tmp/%s.pdf" % file_name
-			file_data = row[1]
-			with open(statement_file,'wb') as f:
-				f.write(file_data)
-			subprocess.call(["xdg-open", statement_file])
+			open_file.view_bytes(self.window, row[0] or "this statement",
+																	row[1])
 		cursor.close()
 
 	def view_all_toggled (self, togglebutton):

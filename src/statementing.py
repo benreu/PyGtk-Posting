@@ -16,10 +16,11 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import subprocess, re
+import re
 import printing
 from db_connection import DB
 from constants import template_dir
+import open_file
 
 items = list()
 class Item(object):#this is used by py3o library see their example for more info
@@ -114,26 +115,25 @@ class Setup():
 		self.document_pdf = document.name + ".pdf"
 		self.data = dict(items = items, statement = document, contact = customer, company = company)
 		from py3o.template import Template #import for every statement or there is an error about invalid magic header numbers
-		self.statement_file = "/tmp/" + self.document_odt
+		self.statement_file = open_file.new_path(self.document_odt)
 		t = Template(template_dir+"/statement_template.odt", self.statement_file , True)
 		t.render(self.data) #the self.data holds all the info of the invoice
-		subprocess.call(["odt2pdf", self.statement_file])
 		cursor.close()
 
 	def view (self):
-		subprocess.Popen(["soffice", self.statement_file])
+		open_file.edit_document(None, self.statement_file)
 		
 	def print_dialog (self, window):
+		document = open_file.convert_to_pdf(self.statement_file)
 		cursor = DB.cursor()
 		p = printing.Operation(settings_file = 'statement')
 		p.set_parent(window)
-		p.set_file_to_print("/tmp/" + self.document_pdf)
+		p.set_file_to_print(document)
 		result = p.print_dialog()
 		if result == Gtk.PrintOperationResult.APPLY:
 			cursor.execute("UPDATE statements SET print_date = "
 								"CURRENT_DATE WHERE id = %s", 
 								(self.statement_id,))
-		document = "/tmp/" + self.document_pdf
 		with open(document,'rb') as f:
 			data = f.read()
 			document_name = 'Balance forward on ' + self.document_name

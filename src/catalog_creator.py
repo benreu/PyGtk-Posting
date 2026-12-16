@@ -16,9 +16,9 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib, Gdk, GdkPixbuf, Gio
-import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 import logging
 
@@ -255,9 +255,8 @@ class CatalogCreatorGUI(Gtk.Builder):
 		response = dialog.run()
 		if response == Gtk.ResponseType.ACCEPT:
 			filename = dialog.get_filename()
-			f = open(filename,'rb')
-			file_data = f.read ()
-			f.close()
+			with open_file.chosen_file(filename), open(filename,'rb') as f:
+				file_data = f.read ()
 			c = DB.cursor()
 			c.execute("UPDATE products SET image = %s "
 						"WHERE id = %s", (file_data, product_id))
@@ -306,7 +305,7 @@ class CatalogCreatorGUI(Gtk.Builder):
 			product_list[barcode_id] = barcode
 		c.close()
 		DB.rollback()
-		catalog_file = "/tmp/catalog.odt"
+		catalog_file = open_file.new_path("catalog.odt")
 		t = Template(template_dir+"/catalog_template.odt", catalog_file , False)
 		try:
 			t.render(product_list) #the product_list holds all the catalog info
@@ -319,7 +318,7 @@ class CatalogCreatorGUI(Gtk.Builder):
 			dialog.run()
 			dialog.destroy()
 		else:
-			subprocess.Popen(["soffice", catalog_file])
+			open_file.edit_document(self.window, catalog_file)
 
 	def image_area_draw (self, drawing_area, cr):
 		image = GdkPixbuf.Pixbuf.new_from_file("/home/reuben/reuben.jpg")

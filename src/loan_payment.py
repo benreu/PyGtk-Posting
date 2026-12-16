@@ -16,12 +16,13 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, Gdk, GLib, GObject
-import subprocess, printing
+import printing
 from check_writing import get_written_check_amount_text, get_check_number
 from dateutils import DateTimeCalendar
 from db import transactor
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/loan_payment.ui"
@@ -252,13 +253,12 @@ class LoanPaymentGUI:
 		check.amount_text = get_written_check_amount_text (amount)
 		from py3o.template import Template
 		data = dict(contact = lender, check = check, items = items)
-		self.tmp_file = "/tmp/loan_check" + self.loan_id + ".odt"
-		self.tmp_file_pdf = "/tmp/loan_check" + self.loan_id + ".pdf"
-		t = Template(template_dir+"/vendor_check_template.odt", self.tmp_file, True)
+		check_file = open_file.new_path("loan_check%s.odt" % self.loan_id)
+		t = Template(template_dir+"/vendor_check_template.odt", check_file, True)
 		t.render(data)
-		subprocess.call(["odt2pdf", self.tmp_file])
+		check_pdf = open_file.convert_to_pdf(check_file)
 		p = printing.Operation(settings_file = 'Vendor_check')
-		p.set_file_to_print(self.tmp_file_pdf)
+		p.set_file_to_print(check_pdf)
 		p.set_parent(self.window)
 		return p.print_dialog()
 

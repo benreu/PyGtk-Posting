@@ -16,10 +16,11 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import subprocess, re
+import re
 import printing
 from db_connection import DB
 from constants import template_dir
+import open_file
 
 
 items = list()
@@ -133,7 +134,7 @@ class Setup():
 
 		self.document_name = document.number
 		self.document_pdf = document.number + ".pdf"
-		self.purchase_order_pdf = "/tmp/" + self.document_pdf
+		self.purchase_order_pdf = open_file.new_path(self.document_pdf)
 
 		from jinja2 import Environment, FileSystemLoader
 		import weasyprint
@@ -146,7 +147,7 @@ class Setup():
 		cursor.close()
 
 	def view(self):
-		subprocess.Popen(["xdg-open", self.purchase_order_pdf])
+		open_file.view_file(None, self.purchase_order_pdf)
 
 	def print_dialog(self, window):
 		p = printing.Operation(settings_file = 'purchase_order')

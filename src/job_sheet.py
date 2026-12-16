@@ -18,10 +18,10 @@
 import psycopg2
 from gi.repository import Gtk, Gdk, GLib
 from datetime import datetime
-import subprocess
 from invoice_window import create_new_invoice 
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import open_file
 import gui_utils
 import user_manual
 import printing
@@ -213,10 +213,10 @@ class JobSheetGUI(Gtk.Builder):
 		document.serial_number = serial_number
 		data = dict(label = document)
 		from py3o.template import Template
-		sn_file = "/tmp/job_serial.odt"
+		sn_file = open_file.new_path("job_serial.odt")
 		t = Template(template_dir+"/job_serial_template.odt", sn_file, True)
 		t.render(data)
-		subprocess.Popen(["soffice", sn_file])
+		open_file.edit_document(self.window, sn_file)
 
 	def populate_product_store (self, m=None):
 		self.product_store.clear()

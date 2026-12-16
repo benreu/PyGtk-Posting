@@ -25,7 +25,7 @@ once they are needed, and the .ui file is found without set_directories().'''
 from gi.repository import Gtk, GLib, Gdk
 import datetime, logging, os, sys, time
 import constants, error_log
-from gui_utils import message
+from gui_utils import message, UserError
 import user_manual
 
 log = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ REOPEN_WAIT = 3 # seconds
 
 window = None
 _undo_waiting = False
+_telling = set() # the messages now on the screen
 
 
 def ui_file ():
@@ -54,6 +55,9 @@ def on_error (problem, error):
 		# nothing is wrong with Posting, and there is a message for this
 		db.report_connection_error()
 		return
+	if isinstance(error, UserError): # says all there is to say
+		GLib.idle_add(tell, str(error), priority = GLib.PRIORITY_HIGH)
+		return
 	# ahead of the events already waiting, so the next click does not start on
 	# a connection whose transaction is aborted
 	GLib.idle_add(show, problem, priority = GLib.PRIORITY_HIGH)
@@ -61,6 +65,21 @@ def on_error (problem, error):
 def show (problem):
 	get_window().add(problem)
 	undo_soon()
+	return False # once
+
+def tell (text):
+	undo_soon() # first, or its locks are held for as long as this is read
+	if text in _telling: # fifty labels that did not print are one message
+		return False
+	parent = None
+	for toplevel in Gtk.Window.list_toplevels():
+		if toplevel.is_active():
+			parent = toplevel
+	_telling.add(text)
+	try:
+		message(parent, Gtk.MessageType.ERROR, text)
+	finally:
+		_telling.discard(text)
 	return False # once
 
 def get_window ():
@@ -86,7 +105,8 @@ def undo ():
 	undone = False if db is None else db.undo_unfinished()
 	if undone:
 		log.warning("rolled back what the error left unfinished")
-		window.say_undone()
+		if window is not None:
+			window.say_undone()
 	return undone is not None
 
 def show_until_closed ():

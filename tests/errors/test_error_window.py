@@ -15,6 +15,7 @@ from psycopg2.extensions import (TRANSACTION_STATUS_IDLE as IDLE,
 								TRANSACTION_STATUS_INERROR as ABORTED)
 from gi.repository import Gtk, GLib
 import db_connection, error_log, traceback_handler
+from gui_utils import UserError
 
 
 class LockHeld (psycopg2.OperationalError):
@@ -262,6 +263,36 @@ class Window (unittest.TestCase):
 
 
 class Routed (unittest.TestCase):
+
+	def test_what_the_user_is_to_know_is_only_told (self):
+		"a missing program is no fault of Posting's to report"
+		with mock.patch.object(db_connection, 'DB', mock.Mock()), \
+				mock.patch.object(db_connection, 'connection_was_lost',
+									return_value = False), \
+				mock.patch.object(traceback_handler.GLib, 'idle_add') as queued:
+			traceback_handler.on_error(None, UserError('unoconv is missing'))
+		tell, text = queued.call_args[0]
+		self.assertEqual(text, 'unoconv is missing')
+		with mock.patch.object(traceback_handler, 'message') as message, \
+				mock.patch.object(traceback_handler, 'undo_soon') as undo, \
+				mock.patch.object(traceback_handler, 'get_window') as window:
+			# another of the same while the first is being read
+			message.side_effect = lambda parent, kind, said: \
+											said == text and tell(text)
+			self.assertFalse(tell(text))
+			tell('something else')
+		self.assertEqual([call[0][2] for call in message.call_args_list],
+							[text, 'something else'])
+		self.assertEqual(undo.call_count, 3)
+		window.assert_not_called()
+
+	def test_an_undo_needs_no_window (self):
+		with mock.patch.object(db_connection, 'undo_unfinished',
+									return_value = True), \
+				mock.patch.object(db_connection, 'DB', mock.Mock()), \
+				mock.patch.object(traceback_handler, 'window', None), \
+				mock.patch.object(traceback_handler.log, 'warning'):
+			self.assertTrue(traceback_handler.undo())
 
 	def test_a_lost_connection_has_its_own_message (self):
 		with mock.patch.object(db_connection, 'DB', mock.Mock()), \

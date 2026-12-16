@@ -20,6 +20,7 @@ from datetime import date
 import os, shutil, subprocess, tempfile
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 import faxing
 
@@ -287,7 +288,7 @@ class FaxGUI (Gtk.Builder):
 		except (faxing.FaxError, OSError) as e:
 			faxing.show_message(self.window, Gtk.MessageType.ERROR, str(e))
 			return
-		subprocess.Popen(["xdg-open", path])
+		open_file.view_file(self.window, path)
 
 	def send_clicked (self, button):
 		if not faxing.queue_available():

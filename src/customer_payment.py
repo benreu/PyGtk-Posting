@@ -18,11 +18,11 @@
 from gi.repository import Gtk, GLib
 from decimal import Decimal
 from datetime import date, timedelta
-import subprocess
 from dateutils import DateTimeCalendar
 from db import transactor
 from db_connection import DB
 from constants import ui_directory
+import open_file
 import user_manual
 from accounts import expense_tree
 from payment_entry_panel import PaymentMethodEntry
@@ -93,12 +93,7 @@ class GUI:
 		cursor.execute("SELECT * FROM invoices WHERE id = %s",
 														(invoice_id,))
 		for cell in cursor.fetchall():
-			file_name = cell[1] + ".pdf"
-			file_data = cell[14]
-			f = open("/tmp/" + file_name,'wb')
-			f.write(file_data)
-			subprocess.call("xdg-open /tmp/" + str(file_name), shell = True)
-			f.close()
+			open_file.view_bytes(self.window, cell[1] + ".pdf", cell[14])
 		cursor.close()
 		DB.rollback()
 

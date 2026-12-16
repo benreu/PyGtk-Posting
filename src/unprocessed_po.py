@@ -18,7 +18,6 @@
 
 from gi.repository import Gtk, GLib, Gdk
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
-from subprocess import Popen
 from datetime import datetime
 import psycopg2
 import purchase_ordering
@@ -33,6 +32,7 @@ from db.transactor import move_purchase_order_item_blocked
 from db.transactor import create_draft_purchase_order
 from db_connection import DB
 from constants import ui_directory
+import open_file
 from money import typed_amount
 import gui_utils
 import user_manual
@@ -115,10 +115,8 @@ class GUI(Gtk.Builder):
 							"WHERE id = %s AND attached_pdf IS NOT NULL",
 							(self.purchase_order_id,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/PO %s Attachment.pdf" % self.purchase_order_id
-			with open(file_name,'wb') as f:
-				f.write(row[0])
-			Popen(["xdg-open", file_name])
+			open_file.view_bytes(self.window, "PO %s Attachment.pdf"
+										% self.purchase_order_id, row[0])
 		cursor.close()
 		DB.rollback()
 

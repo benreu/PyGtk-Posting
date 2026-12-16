@@ -20,9 +20,16 @@ from gi.repository import Gtk, GLib
 import psycopg2, csv
 from db_connection import DB
 from constants import ui_directory
+import open_file, gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/purchase_order_import.ui"
+
+def cell_text (value):
+	"a cell of a spreadsheet as it reads there: every number in one is a float"
+	if isinstance(value, float) and value.is_integer():
+		value = int(value)
+	return str(value)
 
 class PurchaseOrderImportGUI(Gtk.Builder):
 	def __init__(self, po_id):
@@ -78,10 +85,14 @@ class PurchaseOrderImportGUI(Gtk.Builder):
 		for column in self.treeview.get_columns():
 			self.treeview.remove_column(column)
 		self.filename = filechooserbutton.get_filename()
-		if self.filename.endswith(".csv") == True:
-			self.load_csv()
-		elif self.filename.endswith(".xls") == True:
-			self.load_xls()
+		import xlrd
+		# StopIteration is what an empty file comes to
+		with open_file.chosen_file(self.filename, csv.Error, xlrd.XLRDError,
+									StopIteration):
+			if self.filename.endswith(".csv") == True:
+				self.load_csv()
+			elif self.filename.endswith(".xls") == True:
+				self.load_xls()
 
 	def load_csv(self):
 		with open(self.filename) as csv_file:
@@ -98,6 +109,8 @@ class PurchaseOrderImportGUI(Gtk.Builder):
 				column.set_resizable(True)
 				self.treeview.append_column(column)
 			for row in csv_read:
+				# a row can be cut short, or have a comma too many
+				row = (row + [''] * n_columns)[:n_columns]
 				self.liststore.append(row)
 			self.treeview.set_model(self.liststore)
 		self.check_import_validity()
@@ -111,7 +124,7 @@ class PurchaseOrderImportGUI(Gtk.Builder):
 		column_store = self.get_object("file_column_store")
 		column_store.clear()
 		for col_idx in range(sheet.ncols):
-			title = sheet.cell_value(0, col_idx)
+			title = cell_text(sheet.cell_value(0, col_idx))
 			column_store.append([str(col_idx), title])
 			renderer = Gtk.CellRendererText(editable = True)
 			column = Gtk.TreeViewColumn(title, renderer, text=col_idx)
@@ -120,7 +133,8 @@ class PurchaseOrderImportGUI(Gtk.Builder):
 		for row_idx in range(sheet.nrows):
 			if row_idx == 0: #header
 				continue
-			row = tuple(sheet.cell_value(row_idx, col_idx) for col_idx in range(sheet.ncols))
+			row = tuple(cell_text(sheet.cell_value(row_idx, col_idx))
+									for col_idx in range(sheet.ncols))
 			self.liststore.append(row)
 		self.treeview.set_model(self.liststore)
 		self.check_import_validity()
@@ -144,6 +158,15 @@ class PurchaseOrderImportGUI(Gtk.Builder):
 		order_number_column = int(self.get_object('order_number_combo').get_active_id())
 		price_column = int(self.get_object('price_combo').get_active_id())
 		po_store = self.get_object('purchase_order_items_store')
+		rows = [index for index, model_row in enumerate(self.liststore)
+										if model_row[qty_column] != '']
+		if rows and rows[-1] >= len(po_store):
+			gui_utils.show_error(self.window, "The file goes on to row %d, and "
+							"this purchase order has %d lines.\n\nThe rows are "
+							"matched to the lines in order, so add the missing "
+							"lines to the purchase order first."
+							% (rows[-1] + 1, len(po_store)))
+			return
 		cursor = DB.cursor()
 		for index, model_row in enumerate(self.liststore):
 			qty = model_row[qty_column]

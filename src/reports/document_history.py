@@ -18,9 +18,9 @@
 
 from gi.repository import Gtk, GObject, Gdk, GLib
 from decimal import Decimal
-import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, is_admin
+import open_file
 import gui_utils
 import user_manual
 
@@ -99,18 +99,11 @@ class DocumentHistoryGUI(Gtk.Builder):
 	def row_activated(self, treeview, path, treeviewcolumn):
 		file_id = self.document_store[path][0]
 		cursor = DB.cursor()
-		cursor.execute("SELECT name FROM documents "
+		cursor.execute("SELECT name, pdf_data FROM documents "
 							"WHERE id = %s", (file_id,))
 		for row in cursor.fetchall():
-			file_name = row[0]
-			if file_name == None:
-				cursor.close()
-				return
-			file_data = row[1]
-			f = open("/tmp/" + file_name,'wb')
-			f.write(file_data)
-			subprocess.call("xdg-open /tmp/" + str(file_name), shell = True)
-			f.close()
+			open_file.view_bytes(self.window, row[0] or "this document",
+																	row[1])
 		cursor.close()
 		DB.rollback()
 		
@@ -139,18 +132,11 @@ class DocumentHistoryGUI(Gtk.Builder):
 			return
 		document_id = model[path][8]
 		cursor = DB.cursor()
-		cursor.execute("SELECT name FROM documents "
+		cursor.execute("SELECT name, pdf_data FROM documents "
 							"WHERE id = %s", (document_id,))
 		for row in cursor.fetchall():
-			file_name = row[0]
-			if file_name == None:
-				cursor.close()
-				return
-			file_data = row[1]
-			f = open("/tmp/" + file_name,'wb')
-			f.write(file_data)
-			subprocess.call(["xdg-open", "/tmp/%s" % file_name])
-			f.close()
+			open_file.view_bytes(self.window, row[0] or "this document",
+																	row[1])
 		cursor.close()
 		DB.rollback()
 

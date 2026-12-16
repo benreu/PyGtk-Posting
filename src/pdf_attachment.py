@@ -22,9 +22,9 @@ from gi.repository import Gtk, GLib, GObject, Gdk
 from gi.repository import Vte, EvinceView, EvinceDocument
 from multiprocessing import Queue, Process
 from queue import Empty
-from subprocess import call
-import os, sane
+import os, sane, shutil
 from constants import ui_directory
+import open_file
 import user_manual
 import logging
 
@@ -50,6 +50,10 @@ class PdfAttachmentWindow (Gtk.Builder):
 	def __init__ (self, parent_window):
 		
 		self.parent_window = parent_window
+		# its own files: two of these can be open, on two attachments
+		self.original = open_file.new_path("original.pdf")
+		self.optimized = os.path.join(os.path.dirname(self.original),
+										"optimized.pdf")
 		Gtk.Builder.__init__(self)
 		self.add_from_file(UI_FILE)
 		self.connect_signals(self)
@@ -143,13 +147,13 @@ class PdfAttachmentWindow (Gtk.Builder):
 	def original_file_clicked (self, button):
 		if not button.get_active():
 			return
-		self.file = '/tmp/original.pdf'
+		self.file = self.original
 		self.view_file ()
 
 	def optimized_file_clicked (self, button):
 		if not button.get_active():
 			return
-		self.file = '/tmp/optimized.pdf'
+		self.file = self.optimized
 		self.view_file ()
 	
 	def notify_close_button_clicked (self, button):
@@ -163,14 +167,13 @@ class PdfAttachmentWindow (Gtk.Builder):
 
 	def filechooser_file_set (self, chooser):
 		file_name = chooser.get_filename()
-		if os.path.exists('/tmp/original.pdf'):
-			os.remove('/tmp/original.pdf')
-		call(["cp", file_name, '/tmp/original.pdf'])
+		with open_file.chosen_file(file_name):
+			shutil.copyfile(file_name, self.original)
 		self.optimize_file()
 
 	def optimize_file (self):
-		if os.path.exists('/tmp/optimized.pdf'):
-			os.remove('/tmp/optimized.pdf')
+		if os.path.exists(self.optimized):
+			os.remove(self.optimized)
 		self.terminal.reset(True, True)
 		self.spinner = self.get_object('spinner1')
 		self.spinner.start()
@@ -181,8 +184,8 @@ class PdfAttachmentWindow (Gtk.Builder):
 					'-dPDFSETTINGS=/screen',
 					'-dNOPAUSE',
 					'-dBATCH',
-					'-sOutputFile=/tmp/optimized.pdf',
-					'/tmp/original.pdf']
+					'-sOutputFile=' + self.optimized,
+					self.original]
 		self.terminal.spawn_sync(   Vte.PtyFlags.DEFAULT,
 									'/usr/bin',
 									commands,
@@ -195,11 +198,13 @@ class PdfAttachmentWindow (Gtk.Builder):
 	def terminal_child_exited (self, terminal, error):
 		self.spinner.stop()
 		self.spinner.set_visible(False)
-		orig_size = os.path.getsize('/tmp/original.pdf')
-		new_size = os.path.getsize('/tmp/optimized.pdf')
+		orig_size = os.path.getsize(self.original)
+		new_size = 0
+		if os.path.exists(self.optimized):
+			new_size = os.path.getsize(self.optimized)
 		label = self.get_object('label20')
-		if error > 0: # optimizing failed, may not be fatal, so we continue
-			self.file = '/tmp/original.pdf'
+		if error > 0 or new_size == 0: # optimizing failed, may not be fatal, so we continue
+			self.file = self.original
 			label.set_visible(True)
 			label.show()
 			self.get_object('optimized_file_radiobutton').set_sensitive(False)
@@ -208,10 +213,10 @@ class PdfAttachmentWindow (Gtk.Builder):
 			self.get_object('optimized_file_radiobutton').set_sensitive(True)
 			label.set_visible(False)
 			if orig_size > new_size:
-				self.file = '/tmp/optimized.pdf'
+				self.file = self.optimized
 				self.get_object('optimized_file_radiobutton').set_active(True)
 			else:
-				self.file = '/tmp/original.pdf'
+				self.file = self.original
 				self.get_object('original_file_radiobutton').set_active(True)
 		self.get_object('label_before').set_text(sizeof_file(orig_size))
 		self.get_object('label_after').set_text(sizeof_file(new_size))
@@ -222,7 +227,7 @@ class PdfAttachmentWindow (Gtk.Builder):
 
 	def scan_clicked (self, button):
 		document = self.device.scan()
-		document.save('/tmp/original.pdf')
+		document.save(self.original)
 		self.optimize_file ()
 
 

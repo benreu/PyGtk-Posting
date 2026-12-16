@@ -18,9 +18,9 @@
 
 from gi.repository import Gtk, Gdk, GLib
 from decimal import Decimal
-import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import open_file
 import user_manual
 from sqlite_utils import get_apsw_connection
 import admin_utils
@@ -162,11 +162,7 @@ class VendorHistoryGUI:
 							"WHERE id = %s AND pdf_data IS NOT NULL",
 							(file_id,))
 		for row in cursor.fetchall():
-			file_url = "/tmp/" + row[0]
-			file_data = row[1]
-			with open(file_url,'wb') as f:
-				f.write(file_data)
-				subprocess.call(["xdg-open", file_url])
+			open_file.view_bytes(self.window, row[0], row[1])
 		cursor.close()
 		DB.rollback()
 
@@ -430,11 +426,8 @@ class VendorHistoryGUI:
 							"WHERE id = %s AND attached_pdf IS NOT NULL",
 							(po_id,))
 		for row in cursor.fetchall():
-			file_url = "/tmp/PO %d attachment.pdf" % po_id
-			file_data = row[0]
-			with open(file_url,'wb') as f:
-				f.write(file_data)
-				subprocess.call(["xdg-open", file_url])
+			open_file.view_bytes(self.window, "PO %d attachment.pdf" % po_id,
+																	row[0])
 			DB.rollback()
 			break
 		else:

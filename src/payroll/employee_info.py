@@ -20,9 +20,10 @@ from dateutils import DateTimeCalendar
 from datetime import datetime
 from multiprocessing import Queue, Process
 from queue import Empty
-import sane, psycopg2, subprocess
+import sane, psycopg2
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/payroll/employee_info.ui"
@@ -206,12 +207,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 							"WHERE id = %s",
 							(id ,))
 		for row in cursor.fetchall():
-			file_data = row[0]
-			file_name = "/tmp/Social_security_medicare_exemption.pdf"
-			f = open(file_name,'wb')
-			f.write(file_data)
-			subprocess.Popen("xdg-open %s" % file_name, shell = True)
-			f.close()
+			open_file.view_bytes(self.window, "Social_security_medicare_exemption.pdf",
+										row[0])
 		cursor.close()
 
 	def federal_withholding_row_activated (self, treeview, path, column):
@@ -223,12 +220,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 							"WHERE id = %s",
 							(id ,))
 		for row in cursor.fetchall():
-			file_data = row[0]
-			file_name = "/tmp/Federal_withholding_exemption.pdf"
-			f = open(file_name,'wb')
-			f.write(file_data)
-			subprocess.Popen("xdg-open %s" % file_name, shell = True)
-			f.close()
+			open_file.view_bytes(self.window, "Federal_withholding_exemption.pdf",
+										row[0])
 		cursor.close()
 
 	def state_withholding_row_activated (self, treeview, path, column):
@@ -240,12 +233,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 							"WHERE id = %s",
 							(id ,))
 		for row in cursor.fetchall():
-			file_data = row[0]
-			file_name = "/tmp/State_withholding_exemption.pdf"
-			f = open(file_name,'wb')
-			f.write(file_data)
-			subprocess.Popen("xdg-open %s" % file_name, shell = True)
-			f.close()
+			open_file.view_bytes(self.window, "State_withholding_exemption.pdf",
+										row[0])
 		cursor.close()
 
 	def payments_per_year_value_changed (self, spinbutton):
@@ -319,7 +308,7 @@ class EmployeeInfoGUI(Gtk.Builder):
 			device_address = self.get_object("combobox1").get_active_id()
 			device = sane.open(device_address)
 		document = device.scan()
-		path = "/tmp/posting_pdf.pdf"
+		path = open_file.new_path("scan.pdf")
 		document.save(path)
 		f = open(path,'rb')
 		file_data = f.read()
@@ -348,12 +337,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 								"AND state_withholding_pdf IS NOT NULL",
 								(self.employee_id ,))
 			for row in cursor.fetchall():
-				file_data = row[0]
-				file_name = "/tmp/State_withholding_status.pdf"
-				f = open(file_name,'wb')
-				f.write(file_data)
-				subprocess.Popen("xdg-open %s" % file_name, shell = True)
-				f.close()
+				open_file.view_bytes(self.window, "State_withholding_status.pdf",
+											row[0])
 				cursor.close()
 				break
 			else:
@@ -375,12 +360,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 								"AND s_s_medicare_exemption_pdf IS NOT NULL",
 								(self.employee_id ,))
 			for row in cursor.fetchall():
-				file_data = row[0]
-				file_name = "/tmp/Social_security_and_medicare_exemption.pdf"
-				f = open(file_name,'wb')
-				f.write(file_data)
-				subprocess.Popen("xdg-open %s" % file_name, shell = True)
-				f.close()
+				open_file.view_bytes(self.window, "Social_security_and_medicare_exemption.pdf",
+											row[0])
 				cursor.close()
 				break
 			else:
@@ -402,12 +383,8 @@ class EmployeeInfoGUI(Gtk.Builder):
 								"AND fed_withholding_pdf IS NOT NULL",
 								(self.employee_id ,))
 			for row in cursor.fetchall():
-				file_data = row[0]
-				file_name = "/tmp/Federal_withholding_exemption.pdf"
-				f = open(file_name,'wb')
-				f.write(file_data)
-				subprocess.Popen("xdg-open %s" % file_name, shell = True)
-				f.close()
+				open_file.view_bytes(self.window, "Federal_withholding_exemption.pdf",
+											row[0])
 				cursor.close()
 				break
 			else: # table

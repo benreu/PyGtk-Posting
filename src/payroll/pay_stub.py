@@ -18,7 +18,7 @@
 
 from gi.repository import Gtk, GdkPixbuf, Gdk, GLib, GObject, Pango
 from datetime import datetime
-import time, calendar, subprocess
+import time, calendar
 from dateutils import DateTimeCalendar, datetime_to_time_card_format
 from check_writing import get_check_number, get_written_check_amount_text
 #from db.transactor import vendor_check_payment, vendor_credit_card_payment,\
@@ -28,6 +28,7 @@ from decimal import Decimal
 import printing
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/payroll/pay_stub.ui"
@@ -355,12 +356,11 @@ class PayStubGUI:
 	def print_pay_check(self):
 		from py3o.template import Template #import for every invoice or 
 		#there is an error about invalid magic header numbers
-		self.check_name = "/tmp/pay_check" + self.name.split()[0]
-		self.check_file_odt = self.check_name +".odt"
-		self.check_file_pdf = self.check_name +".pdf"
+		self.check_file_odt = open_file.new_path(
+								"pay_check%s.odt" % self.name.split()[0])
 		t = Template(template_dir+"/pay_check.odt", self.check_file_odt , True)
 		t.render(self.data) #the self.data holds all the info to be passed to the template
-		subprocess.call("odt2pdf " + self.check_file_odt, shell = True)
+		self.check_file_pdf = open_file.convert_to_pdf(self.check_file_odt)
 		p = printing.Operation(settings_file = 'pay_check', file_to_print = self.check_file_pdf, parent = self.window)
 		if self.print_directly == False:
 			result = p.print_dialog()
@@ -377,15 +377,12 @@ class PayStubGUI:
 		from py3o.template import Template #import for every invoice or there is
 		#an error about invalid magic header numbers
 		
-		self.time_card_name = "/tmp/time_card_" + self.name.split()[0]
-		self.time_card_odt = self.time_card_name + ".odt"
-		self.time_card_pdf = self.time_card_name + ".pdf"
-		
-		#self.tmp_timecard_file = "/tmp/" + self.document_odt
+		self.time_card_odt = open_file.new_path(
+								"time_card_%s.odt" % self.name.split()[0])
 		t = Template(template_dir+"/time_card_template.odt", self.time_card_odt , True)
 		t.render(self.data) #the self.data holds all the info to be passed to the template
 
-		subprocess.call("odt2pdf " + self.time_card_odt, shell = True)
+		self.time_card_pdf = open_file.convert_to_pdf(self.time_card_odt)
 		p = printing.Operation(settings_file = 'time_card', file_to_print = self.time_card_pdf ,parent = self.window)
 		if self.print_directly == False:
 			result = p.print_dialog()
@@ -519,10 +516,7 @@ class PayStubGUI:
 		for line in cursor.fetchall():
 			file_data = line[0]
 			emp_id = line[1]
-			f = open("/tmp/test"+ str(emp_id),'wb')
-			f.write(file_data)
-			subprocess.call("xdg-open /tmp/test" + str(emp_id), shell = True)
-			f.close()
+			open_file.view_bytes(self.window, "check_%s" % emp_id, file_data)
 		cursor.close()
 
 	

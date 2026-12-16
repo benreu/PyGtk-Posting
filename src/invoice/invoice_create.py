@@ -16,12 +16,13 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import os, subprocess, psycopg2
+import psycopg2
 from datetime import datetime, timedelta
 from db import transactor
 import printing
 from db_connection import DB
 from constants import template_dir
+import open_file
 
 
 class Item(object):
@@ -165,7 +166,7 @@ class Setup:
 
         self.document_name = document.name
         self.document_pdf = document.name + ".pdf"
-        self.invoice_pdf = "/tmp/" + self.document_pdf
+        self.invoice_pdf = open_file.new_path(self.document_pdf)
 
         cursor.execute(
             "SELECT p.name, sn.serial_number "
@@ -199,7 +200,7 @@ class Setup:
         pass  # PDF already written in create_pdf
 
     def view(self):
-        subprocess.Popen(["xdg-open", self.invoice_pdf])
+        open_file.view_file(None, self.invoice_pdf)
 
     def print_dialog(self, window):
         p = printing.Operation(settings_file="invoice")
@@ -226,12 +227,10 @@ class Setup:
         return result
 
     # There is no email() here any more. It handed the job to xdg-email, which
-    # took whatever mail client the desktop had and reported nothing back, and
-    # it attached self.invoice_pdf - a /tmp path keyed on the invoice name, so
-    # two windows open on one customer wrote the same file and the second
-    # overwrote the first. invoice_window emails the posted invoice out of
-    # invoices.pdf_data instead, through emailing.py. fax() stays: Brother's
-    # driver reads a file, so that one does need a path
+    # took whatever mail client the desktop had and reported nothing back.
+    # invoice_window emails the posted invoice out of invoices.pdf_data
+    # instead, through emailing.py. fax() stays: Brother's driver reads a file,
+    # so that one does need a path
 
     def fax(self, window, number):
         # its own lp job carrying the number, never the print dialog, so it

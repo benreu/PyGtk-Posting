@@ -22,6 +22,7 @@ from gi.repository import Gtk, GLib, Gio
 from gi.repository import EvinceView, EvinceDocument, PangoCairo, Pango
 import cairo
 from constants import ui_directory
+import open_file
 import user_manual
 import logging
 
@@ -96,7 +97,8 @@ class ExportToPdfGUI(Gtk.Builder):
 			pdf_height = 792
 		self.pdf_height = pdf_height
 		self.pdf_width = pdf_width
-		surface = cairo.PDFSurface("/tmp/pdf_export.pdf", pdf_width, pdf_height)
+		self.pdf_file = open_file.new_path("export.pdf")
+		surface = cairo.PDFSurface(self.pdf_file, pdf_width, pdf_height)
 		self.cr = cairo.Context(surface)
 		self.cr.set_source_rgb(0, 0, 0)
 		self.cr.set_line_width(1)
@@ -120,7 +122,7 @@ class ExportToPdfGUI(Gtk.Builder):
 			#raise Exception(error)
 		surface.finish()
 		self.window.present()
-		with open("/tmp/pdf_export.pdf",'rb') as f:
+		with open(self.pdf_file,'rb') as f:
 			self.bytes = f.read()
 		GLib.idle_add(self.load_pdf)
 			
@@ -249,12 +251,13 @@ class ExportToPdfGUI(Gtk.Builder):
 			filename = file_dialog.get_filename()
 			if not filename.endswith('.pdf'):
 				filename = filename + ".pdf"
-			with open(filename,'wb') as f:
+			with open_file.chosen_file(filename), open(filename,'wb') as f:
 				f.write (self.bytes)
 
 	def load_pdf (self):
 		self.model = EvinceView.DocumentModel()
-		doc = EvinceDocument.Document.factory_get_document("file:///tmp/pdf_export.pdf")
+		doc = EvinceDocument.Document.factory_get_document(
+										GLib.filename_to_uri(self.pdf_file))
 		self.model.set_document(doc)
 		self.view.set_model(self.model)
 

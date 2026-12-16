@@ -17,9 +17,9 @@
 
 
 from gi.repository import Gtk
-import subprocess, os
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/mailing_list_printing.ui"
@@ -148,9 +148,6 @@ class MailingListPrintingGUI(Gtk.Builder):
 			company.email = row[9]
 			company.website = row[10]
 		cursor.close()
-		temperary_folder = "/tmp/posting_mailing"
-		if not os.path.exists(temperary_folder):
-			os.mkdir(temperary_folder)
 		row = model[path]
 		contact = Item()
 		contact.name = row[2]
@@ -161,12 +158,12 @@ class MailingListPrintingGUI(Gtk.Builder):
 		contact.phone = row[8]
 		data = dict(contact = contact, company = company)
 		from py3o.template import Template
-		mailing_file = "%s/%s.odt" % (temperary_folder, contact.name)
+		mailing_file = open_file.new_path("%s.odt" % contact.name)
 		t = Template(template_dir+"/mailing_list_template.odt", 
 						mailing_file, 
 						True)
 		t.render(data)
-		subprocess.call(["soffice", mailing_file])
+		open_file.edit_document(self.window, mailing_file)
 
 	def populate_contact_mailing_store (self):
 		treeview = self.get_object('contact_mailing_treeview')
@@ -202,6 +199,15 @@ class MailingListPrintingGUI(Gtk.Builder):
 	def print_mailing_list_clicked (self, button):
 		self.get_object('tool_grid').set_sensitive(False)
 		self.get_object('print_grid').set_sensitive(False)
+		try:
+			self.print_mailing_list()
+		finally:
+			# when the printing fails halfway, what did print stays marked so
+			DB.commit()
+			self.get_object('tool_grid').set_sensitive(True)
+			self.get_object('print_grid').set_sensitive(True)
+
+	def print_mailing_list (self):
 		company = Item()
 		cursor = DB.cursor()
 		cursor.execute("SELECT * FROM company_info")
@@ -219,9 +225,6 @@ class MailingListPrintingGUI(Gtk.Builder):
 		contact_mailing_store = self.get_object('contact_mailing_list_store')
 		total = len(contact_mailing_store)
 		progressbar = self.get_object('progressbar')
-		temperary_folder = "/tmp/posting_mailing"
-		if not os.path.exists(temperary_folder):
-			os.mkdir(temperary_folder)
 		for row_count, row in enumerate(contact_mailing_store):
 			progressbar.set_fraction((row_count+1) / total)
 			while Gtk.events_pending():
@@ -237,12 +240,12 @@ class MailingListPrintingGUI(Gtk.Builder):
 			contact.phone = row[8]
 			data = dict(contact = contact, company = company)
 			from py3o.template import Template
-			mailing_file = "%s/%s.odt" % (temperary_folder, contact.name)
+			mailing_file = open_file.new_path("%s.odt" % contact.name)
 			t = Template(template_dir+"/mailing_list_template.odt", 
 							mailing_file, 
 							True)
 			t.render(data)
-			subprocess.call(["soffice", "-p", mailing_file])
+			open_file.print_document(mailing_file)
 			row_id = row[0]
 			cursor.execute("UPDATE mailing_list_register "
 								"SET printed = True "
@@ -250,9 +253,6 @@ class MailingListPrintingGUI(Gtk.Builder):
 			row[9] = True
 			self.count_addresses_to_print()
 		cursor.close()
-		DB.commit()
-		self.get_object('tool_grid').set_sensitive(True)
-		self.get_object('print_grid').set_sensitive(True)
 
 
 

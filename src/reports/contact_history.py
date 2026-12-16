@@ -18,10 +18,10 @@
 
 from gi.repository import Gtk, GObject, Gdk, GLib
 from decimal import Decimal
-import subprocess
 import dateutils
 from db_connection import DB
 from constants import ui_directory
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/reports/contact_history.ui"
@@ -105,15 +105,7 @@ class ContactHistoryGUI (Gtk.Builder):
 		cursor.execute("SELECT name, pdf_data FROM invoices WHERE id = %s",
 																	(file_id ,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/" + row[0]
-			if file_name == None:
-				cursor.close()
-				return
-			file_data = row[1]
-			f = open(file_name,'wb')
-			f.write(file_data)
-			subprocess.call(["xdg-open", file_name])
-			f.close()
+			open_file.view_bytes(self.window, row[0], row[1])
 		cursor.close()
 		DB.rollback()
 
@@ -207,13 +199,7 @@ class ContactHistoryGUI (Gtk.Builder):
 		c.execute("SELECT name, pdf FROM statements "
 					"WHERE id = %s AND pdf IS NOT NULL", (row_id,))
 		for row in c.fetchall():
-			file_name = row[0]
-			if file_name == None:
-				break
-			pdf_data = row[1]
-			with open(file_name,'wb') as f:
-				f.write(pdf_data)
-			subprocess.call(["xdg-open", file_name])
+			open_file.view_bytes(self.window, row[0] or "statement", row[1])
 		c.close()
 		DB.rollback()
 

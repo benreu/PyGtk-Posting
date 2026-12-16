@@ -15,9 +15,9 @@
 # with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib
-import subprocess
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import open_file
 import gui_utils
 import user_manual
 from sqlite_utils import get_apsw_connection
@@ -299,12 +299,12 @@ class ContactsOverviewGUI(Gtk.Builder):
 			company.website = row[10]
 		data = dict(contact = contact, company = company)
 		from py3o.template import Template
-		label_file = "/tmp/letter_head_template.odt"
+		label_file = open_file.new_path("letter_head_template.odt")
 		t = Template(template_dir+"/letter_head_template.odt", 
 									label_file,
 									True)
 		t.render(data)
-		subprocess.Popen(["soffice", label_file])
+		open_file.edit_document(self.window, label_file)
 		c.close()
 		DB.rollback()
 
@@ -338,12 +338,12 @@ class ContactsOverviewGUI(Gtk.Builder):
 			company.website = row[10]
 		data = dict(contact = contact, company = company)
 		from py3o.template import Template
-		env_file = "/tmp/mailing_envelope_template.odt"
+		env_file = open_file.new_path("mailing_envelope_template.odt")
 		t = Template(template_dir+"/mailing_envelope_template.odt", 
 									env_file, 
 									True)
 		t.render(data)
-		subprocess.Popen(["soffice", env_file])
+		open_file.edit_document(self.window, env_file)
 		c.close()
 		DB.rollback()
 
@@ -386,12 +386,12 @@ class ContactsOverviewGUI(Gtk.Builder):
 			company.website = row[10]
 		data = dict(contact = contact, company = company)
 		from py3o.template import Template
-		label_file = "/tmp/shipping_label_template.odt"
+		label_file = open_file.new_path("shipping_label_template.odt")
 		t = Template(template_dir+"/shipping_label_template.odt", 
 												label_file, 
 												True)
 		t.render(data) 
-		subprocess.Popen(["soffice", label_file])
+		open_file.edit_document(self.window, label_file)
 		c.close()
 		DB.rollback()
 

@@ -16,11 +16,12 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import re, subprocess
+import re
 from db import transactor
 import printing
 from db_connection import DB
 from constants import template_dir
+import open_file
 
 class Item(object):#this is used by py3o library see their example for more info
 	pass
@@ -116,23 +117,22 @@ class Setup :
 		self.document_name = document.name
 		self.document_odt = document.name + ".odt"
 		self.document_pdf = document.name + ".pdf"
-		self.lock_file = '/tmp/.~lock.' + self.document_odt + '#'
 		self.data = dict(items = items, document = document, contact = customer, company = company)
 		from py3o.template import Template
-		self.credit_memo_file = "/tmp/" + self.document_odt
+		self.credit_memo_file = open_file.new_path(self.document_odt)
 		t = Template(template_dir+"/credit_memo_template.odt", self.credit_memo_file , True)
 		t.render(self.data) #the self.data holds all the info of the invoice
 		cursor.close()
 
 	def view_odt (self):
-		subprocess.Popen(["soffice", self.credit_memo_file])
+		open_file.edit_document(None, self.credit_memo_file)
 
 	def print_pdf (self, window):
+		self.credit_memo_pdf = open_file.convert_to_pdf(self.credit_memo_file)
 		cursor = DB.cursor()
-		subprocess.call(["odt2pdf", self.credit_memo_file])
 		p = printing.Operation(settings_file = "credit_memo")
 		p.set_parent(window)
-		p.set_file_to_print ("/tmp/" + self.document_pdf)
+		p.set_file_to_print (self.credit_memo_pdf)
 		result = p.print_dialog()
 		if result == Gtk.PrintOperationResult.APPLY:
 			cursor.execute("UPDATE credit_memos SET date_printed = "
@@ -144,7 +144,7 @@ class Setup :
 	def post (self):
 		cursor = DB.cursor()
 		transactor.post_credit_memo (self.credit_memo_id)
-		with open("/tmp/" + self.document_pdf, 'rb') as fp:
+		with open(self.credit_memo_pdf, 'rb') as fp:
 			data = fp.read()
 		cursor.execute("UPDATE credit_memos "
 							"SET (pdf_data, posted) = "

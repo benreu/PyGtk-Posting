@@ -25,6 +25,7 @@ import purchase_ordering
 from db_connection import DB, broadcaster
 from db.transactor import create_draft_purchase_order
 from constants import ui_directory
+import open_file
 import gui_utils
 import user_manual
 import calculator
@@ -276,7 +277,8 @@ class PurchaseOrderGUI(Gtk.Builder):
 		if response != Gtk.ResponseType.ACCEPT:
 			return
 		selected_file = dialog.get_filename()
-		with open(selected_file, 'w') as csvfile:
+		with open_file.chosen_file(selected_file), \
+								open(selected_file, 'w') as csvfile:
 			exportfile = csv.writer(		csvfile, 
 											delimiter=',',
 											quotechar='|', 

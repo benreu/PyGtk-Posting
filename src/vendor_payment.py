@@ -17,13 +17,14 @@
 
 from gi.repository import Gtk
 from decimal import Decimal
-import subprocess, printing
+import printing
 from dateutils import DateTimeCalendar
 from check_writing import get_written_check_amount_text, get_check_number
 from db.transactor import VendorPayment, post_purchase_order_accounts
 from db.transactor import purchase_order_correction_blocked
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 from money import typed_amount
 import gui_utils
 import user_manual
@@ -215,15 +216,7 @@ class GUI:
 		cursor.execute("SELECT attached_pdf FROM purchase_orders "
 							"WHERE id = %s", (file_id,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/Attachment.pdf"
-			file_data = row[0]
-			if file_data == None:
-				cursor.close()
-				return
-			f = open(file_name,'wb')
-			f.write(file_data)
-			subprocess.call("xdg-open %s" % file_name, shell = True)
-			f.close()
+			open_file.view_bytes(self.window, "Attachment.pdf", row[0])
 		cursor.close()
 		DB.rollback()
 
@@ -344,13 +337,12 @@ class GUI:
 		vendor = Item()
 		for line in cursor.fetchall():
 			vendor.name = line[0]
-			vendor.pay_to = line[1]
+			vendor.pay_to = line[1] or line[0] # checks_payable_to defaults to ''
 			vendor.street = line[2]
 			vendor.city = line[3]
 			vendor.state = line[4]
 			vendor.zip = line[5]
 			vendor.phone = line[6]
-			pay_to = line[1].split()[0]
 		cursor.close()
 		items = list()
 		for row in self.vendor_invoice_store:
@@ -368,13 +360,12 @@ class GUI:
 		check.amount_text = self.amount_text
 		from py3o.template import Template
 		data = dict(contact = vendor, check = check, items = items)
-		self.tmp_file = "/tmp/check" + pay_to +".odt"
-		self.tmp_file_pdf = "/tmp/check" + pay_to + ".pdf"
-		t = Template(template_dir+"/vendor_check_template.odt", self.tmp_file, True)
+		check_file = open_file.new_path("check.odt")
+		t = Template(template_dir+"/vendor_check_template.odt", check_file, True)
 		t.render(data)
-		subprocess.call(["odt2pdf", self.tmp_file])
+		check_pdf = open_file.convert_to_pdf(check_file)
 		p = printing.Operation(settings_file = 'Vendor_check')
-		p.set_file_to_print(self.tmp_file_pdf)
+		p.set_file_to_print(check_pdf)
 		p.set_parent(self.window)
 		result = p.print_dialog()
 		if result != "user canceled":

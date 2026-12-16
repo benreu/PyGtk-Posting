@@ -16,13 +16,14 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib
-import subprocess, psycopg2
+import psycopg2
 from inventory import inventorying
 from db.transactor import mark_purchase_order_received
 import locations, barcode_generator
 from pricing import product_retail_price
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/receive_orders.ui"
@@ -435,10 +436,10 @@ class ReceiveOrdersGUI:
 			label.barcode = row[2]
 			data = dict(label = label)
 			from py3o.template import Template
-			label_file = "/tmp/product_label.odt"
+			label_file = open_file.new_path("product_label.odt")
 			t = Template(template_dir+"/product_label_template.odt", label_file )
 			t.render(data) #the self.data holds all the info
-			subprocess.call("soffice -p --headless " + label_file, shell = True)
+			open_file.print_document(label_file)
 		cursor.close()
 		DB.rollback()
 

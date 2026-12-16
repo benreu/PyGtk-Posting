@@ -16,10 +16,11 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import subprocess, re
+import re
 import printing
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/customer_finance_charge.ui"
@@ -103,7 +104,7 @@ class CustomerFinanceChargeGUI:
 		document.total = '${:,.2f}'.format(total_fee)
 
 		pdf_name = "FinChg_{}_{}_{}.pdf".format(doc_number, name_abbrev, doc_date)
-		pdf_path = "/tmp/" + pdf_name
+		pdf_path = open_file.new_path(pdf_name)
 
 		from jinja2 import Environment, FileSystemLoader
 		import weasyprint
@@ -126,7 +127,7 @@ class CustomerFinanceChargeGUI:
 	def view_statement_clicked(self, button):
 		balance_due, total_fee, rate, date_text = self._store_totals()
 		pdf_path = self._render_pdf("preview", date_text, balance_due, total_fee, rate)
-		subprocess.Popen(["xdg-open", pdf_path])
+		open_file.view_file(self.window, pdf_path)
 
 	def print_statement_clicked(self, button):
 		balance_due, total_fee, rate, date_text = self._store_totals()

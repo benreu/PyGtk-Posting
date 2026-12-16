@@ -18,9 +18,9 @@
 
 from gi.repository import Gtk
 from decimal import Decimal
-import subprocess
 from db_connection import DB
 from constants import ui_directory
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/reports/product_history.ui"
@@ -109,11 +109,7 @@ class ProductHistoryGUI (Gtk.Builder):
 							"WHERE id = %s AND pdf_data IS NOT NULL",
 							(file_id ,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/" + row[0]
-			file_data = row[1]
-			with open(file_name,'wb') as f:
-				f.write(file_data)
-				subprocess.call(["xdg-open", file_name])
+			open_file.view_bytes(self.window, row[0], row[1])
 		cursor.close()
 		DB.rollback()
 
@@ -177,11 +173,7 @@ class ProductHistoryGUI (Gtk.Builder):
 							"WHERE id = %s AND attached_pdf IS NOT NULL",
 							(p_o_id,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/" + row[0]
-			file_data = row[1]
-			with open(file_name,'wb') as f:
-				f.write(file_data)
-				subprocess.call(["xdg-open", file_name])
+			open_file.view_bytes(self.window, row[0], row[1])
 			break
 		else:
 			self.show_message("No attachment for this Purchase Order")

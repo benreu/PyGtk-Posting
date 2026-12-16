@@ -16,10 +16,11 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GdkPixbuf, Gdk, GLib
-import os, sys, subprocess
+import os, sys
 from datetime import datetime
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/customer_tax_exemptions.ui"
@@ -156,9 +157,10 @@ class CustomerTaxExemptionsGUI:
 		date.month = today[5:7]
 		data = dict(date = date, customer = customer, company = company)
 		from py3o.template import Template #import for every invoice or there is an error about invalid magic header numbers
-		t = Template(exemption_template, "/tmp/%s" % template_file_name , True)
+		exemption_file = open_file.new_path(template_file_name)
+		t = Template(exemption_template, exemption_file, True)
 		t.render(data) #the self.data holds all the info of the invoice
-		subprocess.Popen("soffice /tmp/%s" % template_file_name, shell = True)
+		open_file.edit_document(self.dialog, exemption_file)
 		
 
 

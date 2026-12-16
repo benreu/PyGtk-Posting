@@ -16,10 +16,11 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk
-import subprocess, psycopg2
+import psycopg2
 import printing
 from db_connection import DB
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 
 UI_FILE = ui_directory + "/payment_receipt.ui"
@@ -135,15 +136,7 @@ class PaymentReceiptGUI:
 		cursor.execute("SELECT payment_receipt_pdf FROM payments_incoming "
 							"WHERE id = %s", (row_id,))
 		for row in cursor.fetchall():
-			file_name = "/tmp/Payment_receipt.pdf"
-			file_data = row[0]
-			if file_data == None:
-				cursor.close()
-				return
-			f = open(file_name,'wb')
-			f.write(file_data)
-			subprocess.call(["xdg-open", file_name])
-			f.close()
+			open_file.view_bytes(self.window, "Payment_receipt.pdf", row[0])
 		cursor.close()
 		DB.rollback()
 
@@ -154,7 +147,7 @@ class PaymentReceiptGUI:
 			return
 		line = model[path]
 		self.create_payment_receipt (line)
-		subprocess.Popen (["soffice", self.receipt_file])
+		open_file.edit_document(self.window, self.receipt_file)
 		DB.rollback()
 
 	def post_payment_receipt_clicked (self, button):
@@ -164,8 +157,15 @@ class PaymentReceiptGUI:
 			return
 		line = model[path]
 		self.create_payment_receipt(line)
-		subprocess.call("odt2pdf /tmp/" + self.document_odt, shell = True)
-		document = "/tmp/" + self.document_pdf
+		document = open_file.convert_to_pdf(self.receipt_file)
+		# the print dialog is where the user can choose not to post, so it
+		# comes first
+		p = printing.Operation(settings_file = 'payment_receipt')
+		p.set_parent(self.window)
+		p.set_file_to_print(document)
+		if p.print_dialog() == "user canceled":
+			DB.rollback()
+			return
 		f = open(document,'rb')
 		dat = f.read()
 		binary = psycopg2.Binary(dat)
@@ -176,8 +176,6 @@ class PaymentReceiptGUI:
 							(binary, self.payment_id))
 		cursor.close()
 		DB.commit()
-		p = printing.PrintDialog("/tmp/" + self.document_pdf)
-		p.run_print_dialog(self.window)
 
 	def create_payment_receipt(self, line):
 		self.payment_id = line[0]
@@ -230,7 +228,7 @@ class PaymentReceiptGUI:
 		self.document_pdf = document_name + ".pdf"
 		data = dict(payment = payment, contact = customer, company = company)
 		from py3o.template import Template 
-		self.receipt_file = "/tmp/" + self.document_odt
+		self.receipt_file = open_file.new_path(self.document_odt)
 		t = Template(template_dir+"/payment_receipt_template.odt", self.receipt_file , True)
 		t.render(data) #the data holds all the info of the invoice
 

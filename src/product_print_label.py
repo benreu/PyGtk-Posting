@@ -17,9 +17,10 @@
 
 
 from gi.repository import Gtk, GLib
-import subprocess, os
+import os
 from db_connection import DB, broadcaster
 from constants import ui_directory, template_dir
+import open_file
 import user_manual
 import barcode_generator, pricing, zebra, admin_utils
 
@@ -218,7 +219,7 @@ class ProductPrintLabelGUI (Gtk.Builder):
 
 	def system_print_label (self, barcode, product_name, label_qty, template_file):
 		label_file = self.generate_label(template_file)
-		subprocess.call(["soffice", "--headless", "-p", label_file])
+		open_file.print_document(label_file)
 
 	def print_label_clicked (self, button):
 		self.print_label()
@@ -228,7 +229,7 @@ class ProductPrintLabelGUI (Gtk.Builder):
 		if kind != 'odt':
 			return
 		label_file = self.generate_label(template)
-		subprocess.Popen(["soffice", label_file])
+		open_file.edit_document(self.window, label_file)
 
 	def generate_label (self, template):
 		product_name = self.get_object('product_name_entry').get_text()
@@ -248,7 +249,7 @@ class ProductPrintLabelGUI (Gtk.Builder):
 		label.price = '${:,.2f}'.format(price)
 		head, template_name = os.path.split(template)
 		from py3o.template import Template
-		label_file = os.path.join("/tmp", template_name)
+		label_file = open_file.new_path(template_name)
 		t = Template(template, label_file)
 		data = dict(label = label)
 		t.render(data)

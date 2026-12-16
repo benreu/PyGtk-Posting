@@ -54,6 +54,28 @@
     log.</p>
   </section>
 
+  <section id="message">
+    <title>When there is only a message</title>
+    <p>When nothing is wrong with PyGtk Posting itself, a message says what is
+    the matter and there is no report to send: a folder that cannot be written
+    to, a spreadsheet that cannot be read, or another program that is not
+    installed. What you were doing stops there. A check or a document that
+    could not be made into a PDF is not posted, so you can simply try
+    again.</p>
+    <p>PyGtk Posting uses these programs to show and print documents. The
+    message gives the command that installs the missing one.</p>
+    <list>
+      <item><p><cmd>soffice</cmd>, which is LibreOffice, opens documents and
+      prints labels.</p></item>
+      <item><p><cmd>odt2pdf</cmd>, from the package <sys>unoconv</sys>, makes
+      checks, statements, credit memos and other documents into a PDF. It
+      works through LibreOffice. If it keeps failing while LibreOffice is
+      open, close LibreOffice and try again.</p></item>
+      <item><p><cmd>xdg-open</cmd>, from the package <sys>xdg-utils</sys>,
+      shows a PDF in whichever program you read PDFs with.</p></item>
+    </list>
+  </section>
+
   <section id="crash">
     <title>When PyGtk Posting closed by itself</title>
     <p>If PyGtk Posting stopped suddenly, this window tells about it the next
