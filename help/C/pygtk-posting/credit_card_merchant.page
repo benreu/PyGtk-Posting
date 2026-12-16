@@ -5,7 +5,7 @@
   <info>
   <link type="guide" xref="accounting"/>
   <link type="seealso" xref="credit_card_statements"/>
-  <desc>Record a card processor's fee, or a card refund, between two
+  <desc>Record a card processor's fee, or money it returns, between two
   accounts.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
@@ -16,25 +16,33 @@
   <title>Credit card merchant</title>
 
   <p><guiseq><gui>Accounting</gui><gui>Credit card merchant</gui></guiseq>
-  records money the card processor takes out of, or puts back into, what it
-  pays you: its fees, or a refund to a customer's card.</p>
-
-  <note style="warning"><p>This window does not open at present. Until it does,
-  enter the same two accounts in <link
-  xref="double_entry_transaction"/>.</p></note>
+  records money the card processor takes out of your bank account, such as its
+  fees, or puts back into it.</p>
 
   <steps>
-    <item><p>Type the <gui>Amount</gui> and choose the
-    <gui>Date</gui>.</p></item>
-    <item><p>Double click the account to debit, from the expense accounts on
-    the left, such as card processing fees.</p></item>
-    <item><p>Double click the account to credit, from the revenue accounts on
-    the right.</p></item>
-    <item><p>Click <gui>Post transaction</gui>. Until it can be posted, the
-    button says what is missing, for instance <gui>No debit account
-    selected</gui>. A parent account cannot be chosen, only the accounts under
-    it.</p></item>
+    <item><p>Type the <gui>Amount</gui> and the <gui>Date</gui>, which has to
+    be in an active fiscal year; see <link xref="dates"/>.</p></item>
+    <item><p>Click the account to debit in the list on the left, and the
+    account to credit in the list on the right. Both lists have the bank
+    accounts.</p>
+    <list>
+      <item><p>A fee: its expense account on the left, and the bank account it
+      was taken out of on the right.</p></item>
+      <item><p>Money returned to you: the bank account it went into on the
+      left, and a revenue account on the right.</p></item>
+    </list></item>
+    <item><p>The heading of each list now names the account chosen in it, with
+    a <gui>+</gui> when its balance goes up and a <gui>-</gui> when it goes
+    down. Check both.</p></item>
+    <item><p>Click <gui>Post transaction</gui>. The window closes. Until it can
+    be posted, the button says what is missing, for instance <gui>No debit
+    account selected</gui>. A parent account cannot be chosen, only the
+    accounts under it.</p></item>
   </steps>
+
+  <p>In the books and on the <link xref="bank_statement"/> it is described as
+  Credit card merchant. Click the description there to change it. For more than
+  two accounts, use <link xref="double_entry_transaction"/>.</p>
 
   <p><gui>Refresh accounts</gui> reloads the account lists after accounts are
   added in <link xref="accounts_configuration"/>.</p>

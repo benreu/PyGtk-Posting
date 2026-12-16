@@ -288,9 +288,8 @@ class CalendarTest (DateTestCase):
 		self.assertIn('is closed', self.calendar.label.get_text())
 
 
-# module, class, its date entries, and whether they take any date. Credit card
-# merchant and write check have one as well, but import functions that are gone
-# and do not open
+# module, class, its date entries, and whether they take any date. Write check
+# has one as well, but imports functions that are gone, and nothing opens it
 POSTS, ANY = False, True
 WINDOWS = (
 	('invoice_window', 'InvoiceGUI', {'date_entry': POSTS}),
@@ -303,6 +302,7 @@ WINDOWS = (
 	('loans', 'LoanGUI', {'entry1': POSTS}),
 	('loan_payment', 'LoanPaymentGUI', {'entry1': POSTS}),
 	('double_entry_transaction', 'DoubleEntryTransactionGUI', {'entry1': POSTS}),
+	('credit_card_merchant', 'CreditCardMerchantGUI', {'entry1': POSTS}),
 	('credit_card_statements', 'CreditCardStatementGUI', {'entry4': POSTS}),
 	('bank_statement', 'GUI', {'entry1': POSTS, 'entry5': POSTS, 'entry6': ANY}),
 	('incoming_invoice', 'IncomingInvoiceGUI', {'entry2': POSTS}),

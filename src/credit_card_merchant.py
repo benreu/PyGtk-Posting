@@ -17,12 +17,15 @@
 
 from gi.repository import Gtk, Gdk, GLib, GObject
 from dateutils import DateTimeCalendar
-from db.transactor import double_entry_transaction
+from db.transactor import DoubleEntryTransaction
 from db_connection import DB
 from constants import ui_directory
+from money import to_cents
 import user_manual
 
 UI_FILE = ui_directory + "/credit_card_merchant.ui"
+DEBIT_TITLE = 'Debit    |    Expenses+  Bank+ '
+CREDIT_TITLE = 'Credit    |    Revenue+  Bank- '
 
 
 class CreditCardMerchantGUI:
@@ -78,6 +81,7 @@ class CreditCardMerchantGUI:
 			tree_parent = store.append(None, row)
 			self.get_child_accounts (store, account_number, tree_parent)
 		cursor.close()
+		DB.rollback()
 
 	def get_child_accounts (self, store, parent_number, tree_parent):
 		cursor = DB.cursor()
@@ -89,6 +93,15 @@ class CreditCardMerchantGUI:
 			self.get_child_accounts (store, account_number, parent)
 		cursor.close()
 
+	def selected_account (self, selection_id):
+		"(number, name, whether it has accounts under it), or None"
+		selection = self.builder.get_object(selection_id)
+		model, treeiter = selection.get_selected()
+		if treeiter == None:
+			return None
+		number, name = model[treeiter]
+		return number, name, model.iter_has_child(treeiter)
+
 	def check_if_all_requirements_valid (self):
 		post_button = self.builder.get_object('button2')
 		post_button.set_sensitive(False)
@@ -98,87 +111,68 @@ class CreditCardMerchantGUI:
 		amount = self.builder.get_object('spinbutton1').get_value()
 		if amount == 0.00:
 			post_button.set_label ('Amount is $0.00')
-			return # no account selected
-		credit_selection = self.builder.get_object('treeview-selection3')
-		model, path = credit_selection.get_selected_rows()
-		if path != []:
-			treeiter = model.get_iter(path)
-			if model.iter_has_child(treeiter) == True:
-				post_button.set_label('Credit parent account selected')
-				return # parent account selected
-		else:
+			return
+		credit = self.selected_account('treeview-selection3')
+		if credit == None:
 			post_button.set_label ('No credit account selected')
-			return # no account selected
-		debit_selection = self.builder.get_object('treeview-selection2')
-		model, path = debit_selection.get_selected_rows()
-		if path != []:
-			treeiter = model.get_iter(path)
-			if model.iter_has_child(treeiter) == True:
-				post_button.set_label('Debit parent account selected')
-				return # parent account selected
-		else:
+			return
+		if credit[2]:
+			post_button.set_label('Credit parent account selected')
+			return
+		debit = self.selected_account('treeview-selection2')
+		if debit == None:
 			post_button.set_label ('No debit account selected')
-			return # no account selected
+			return
+		if debit[2]:
+			post_button.set_label('Debit parent account selected')
+			return
+		if debit[0] == credit[0]: # the bank accounts are on both sides
+			post_button.set_label ('Debit and credit are the same account')
+			return
 		post_button.set_sensitive (True)
 		post_button.set_label ('Post transaction')
 
-	def debit_row_activate (self, treeview, path, treeviewcolumn):
-		self.check_if_all_requirements_valid ()
-		store = self.builder.get_object('debit_account_store')
-		account_number = store[path][0]
-		account_name = store[path][1]
-		acc_type = str(account_number)[0:1]
-		if acc_type == '3' or acc_type == '4':
-			treeviewcolumn.set_title('%s+'% account_name)
-		else:
-			treeviewcolumn.set_title('%s+'% account_name)
+	# The heading of each list names the account that will be posted to, so it
+	# follows the selection, which the arrow keys move as well as the mouse
 
-	def credit_row_activate (self, treeview, path, treeviewcolumn):
+	def debit_selection_changed (self, selection):
+		account = self.selected_account('treeview-selection2')
+		title = '%s+' % account[1] if account else DEBIT_TITLE
+		self.builder.get_object('treeviewcolumn1').set_title(title)
 		self.check_if_all_requirements_valid ()
-		store = self.builder.get_object('credit_account_store')
-		account_number = store[path][0]
-		account_name = store[path][1]
-		acc_type = str(account_number)[0:1]
-		if acc_type == '3' or acc_type == '4':
-			treeviewcolumn.set_title('%s+'% account_name)
-		else:
-			treeviewcolumn.set_title('%s-'% account_name)
 
-	def description_changed (self, entry):
+	def credit_selection_changed (self, selection):
+		account = self.selected_account('treeview-selection3')
+		title = CREDIT_TITLE
+		if account:
+			# a credit adds to revenue, and takes out of a bank account
+			sign = '+' if str(account[0]).startswith('4') else '-'
+			title = account[1] + sign
+		self.builder.get_object('treeviewcolumn2').set_title(title)
 		self.check_if_all_requirements_valid ()
 
 	def amount_value_changed (self, entry):
 		self.check_if_all_requirements_valid ()
 
 	def post_transaction_clicked (self, button):
-		amount = self.builder.get_object('spinbutton1').get_value()
-		#### debit
-		debit_selection = self.builder.get_object('treeview-selection2')
-		model, path = debit_selection.get_selected_rows()
-		debit_account = model[path][0]
-		#### credit
-		credit_selection = self.builder.get_object('treeview-selection3')
-		model, path = credit_selection.get_selected_rows()
-		credit_account = model[path][0]
-		double_entry_transaction (self.date, debit_account,
-									credit_account, amount, '')
+		self.calendar.accept_typed() # what is still being typed counts too
+		self.check_if_all_requirements_valid ()
+		if not button.get_sensitive():
+			return
+		amount = to_cents(self.builder.get_object('spinbutton1').get_value())
+		debit_account = self.selected_account('treeview-selection2')[0]
+		credit_account = self.selected_account('treeview-selection3')[0]
+		# the window asks for no description, and a bank statement line without
+		# one says nothing about where it came from
+		transaction = DoubleEntryTransaction (self.date, 'Credit card merchant')
+		transaction.post_debit_entry (amount, debit_account)
+		transaction.post_credit_entry (amount, credit_account)
 		DB.commit()
 		self.window.destroy()
 
 	def refresh_accounts_clicked (self, button):
-		self.populate_stores ()
-		self.check_if_all_requirements_valid ()
-		debit_title = 'Debit    |    Expenses+  Credit card+ '
-		self.builder.get_object('treeviewcolumn1').set_title (debit_title)
-		credit_title = 'Credit    |    Revenue+  Credit card- '
-		self.builder.get_object('treeviewcolumn2').set_title (credit_title)
+		self.populate_stores () # which empties the lists, and so the selections
 
 	def calendar_day_selected(self, calendar):
 		self.date = calendar.get_date()
 		self.check_if_all_requirements_valid ()
-
-
-
-
-
-		

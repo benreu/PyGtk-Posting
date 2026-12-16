@@ -135,14 +135,14 @@
                         <property name="visible">True</property>
                         <property name="can_focus">True</property>
                         <property name="model">debit_account_store</property>
-                        <property name="activate_on_single_click">True</property>
-                        <signal name="row-activated" handler="debit_row_activate" swapped="no"/>
                         <child internal-child="selection">
-                          <object class="GtkTreeSelection" id="treeview-selection2"/>
+                          <object class="GtkTreeSelection" id="treeview-selection2">
+                            <signal name="changed" handler="debit_selection_changed" swapped="no"/>
+                          </object>
                         </child>
                         <child>
                           <object class="GtkTreeViewColumn" id="treeviewcolumn1">
-                            <property name="title" translatable="yes">Debit    |    Expenses+  Credit card+ </property>
+                            <property name="title" translatable="yes">Debit    |    Expenses+  Bank+ </property>
                             <child>
                               <object class="GtkCellRendererText" id="cellrenderertext1"/>
                               <attributes>
@@ -182,14 +182,14 @@
                         <property name="visible">True</property>
                         <property name="can_focus">True</property>
                         <property name="model">credit_account_store</property>
-                        <property name="activate_on_single_click">True</property>
-                        <signal name="row-activated" handler="credit_row_activate" swapped="no"/>
                         <child internal-child="selection">
-                          <object class="GtkTreeSelection" id="treeview-selection3"/>
+                          <object class="GtkTreeSelection" id="treeview-selection3">
+                            <signal name="changed" handler="credit_selection_changed" swapped="no"/>
+                          </object>
                         </child>
                         <child>
                           <object class="GtkTreeViewColumn" id="treeviewcolumn2">
-                            <property name="title" translatable="yes">Credit    |    Revenue+  Credit card- </property>
+                            <property name="title" translatable="yes">Credit    |    Revenue+  Bank- </property>
                             <child>
                               <object class="GtkCellRendererText" id="cellrenderertext2"/>
                               <attributes>
