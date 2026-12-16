@@ -7,6 +7,7 @@
   <link type="seealso" xref="unpaid_invoices"/>
   <link type="seealso" xref="customer_terms"/>
   <link type="seealso" xref="deposits"/>
+  <link type="seealso" xref="card_payouts"/>
   <desc>Record a check, card or cash payment against a customer's
   invoices.</desc>
     <credit type="author">
@@ -41,7 +42,7 @@
   processor's terminal, app or payment page, then choose <gui>Card</gui> here
   and enter the full amount the customer paid. The processor's fee comes off
   later, when the money is paid out to your bank. Until then the payment waits
-  in an account of its own, not in the bank.</p>
+  in <link xref="card_payouts"/>.</p>
   <p>You can type the receipt number or the card's last four digits beside
   <gui>Card</gui>, to find the payment by later. Never type the card number
   anywhere in Posting. If you type one there, the button reads <gui>Do not

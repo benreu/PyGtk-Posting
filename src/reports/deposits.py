@@ -42,24 +42,37 @@ class DepositsGUI(Gtk.Builder):
 		pass
 
 	def populate_deposits_store (self):
+		'''each deposit and card payout with the payments in it. A payout came
+		to the bank less the processor's fee, so that has a line below zero
+		among its payments. One that took money out of the bank, because more
+		was refunded than sold, is on the credit side and shows below zero'''
 		cursor = DB.cursor()
 		cursor.execute ("SELECT "
 								"gl_entries.id, "
 								"date_inserted::text, "
 								"format_date(date_inserted), "
-								"gl_entries.amount::float, "
-								"gl_entries.amount::text, "
-								"'', "
-								"gl_accounts.name "
+								"signed.amount::float, "
+								"signed.amount::text, "
+								"CASE WHEN EXISTS (SELECT 1 FROM gl_entries AS ge "
+									"WHERE ge.source_type = 'card_payout' "
+									"AND ge.gl_transaction_id = "
+										"gl_entries.gl_transaction_id) "
+									"THEN 'Card payout' ELSE '' END, "
+								"gl_accounts.name, "
+								"gl_transaction_id "
 							"FROM gl_entries "
-							"JOIN gl_accounts ON gl_accounts.number = gl_entries.debit_account "
+							"JOIN gl_accounts ON gl_accounts.number = "
+								"COALESCE(debit_account, credit_account) "
+							"CROSS JOIN LATERAL (SELECT CASE "
+								"WHEN debit_account IS NULL THEN -gl_entries.amount "
+								"ELSE gl_entries.amount END AS amount) AS signed "
 							"WHERE gl_entries.id IN "
 								"(SELECT gl_entries_deposit_id FROM payments_incoming "
 								"GROUP BY gl_entries_deposit_id ) "
 							"ORDER BY date_inserted")
 		for row in cursor.fetchall():
-			row_id = row[0]
-			parent = self.deposit_store.append(None,row)
+			row_id, transaction_id = row[0], row[-1]
+			parent = self.deposit_store.append(None, row[:-1])
 			cursor.execute("SELECT "
 									"p.id, "
 									"date_inserted::text, "
@@ -70,7 +83,24 @@ class DepositsGUI(Gtk.Builder):
 									"c.name "
 								"FROM payments_incoming AS p "
 								"JOIN contacts AS c ON c.id = p.customer_id "
-								"WHERE gl_entries_deposit_id = %s", (row_id,))
+								"WHERE gl_entries_deposit_id = %s "
+								"UNION ALL SELECT "
+									"ge.id, "
+									"ge.date_inserted::text, "
+									"format_date(ge.date_inserted), "
+									"signed.amount::float, "
+									"signed.amount::text, "
+									"'Fee', "
+									"a.name "
+								"FROM gl_entries AS ge "
+								"JOIN gl_accounts AS a ON a.number = "
+									"COALESCE(ge.debit_account, ge.credit_account) "
+								"CROSS JOIN LATERAL (SELECT CASE "
+									"WHEN ge.debit_account IS NULL THEN ge.amount "
+									"ELSE -ge.amount END AS amount) AS signed "
+								"WHERE ge.source_type = 'card_payout_fee' "
+									"AND ge.gl_transaction_id = %s",
+								(row_id, transaction_id))
 			for row in cursor.fetchall():
 				self.deposit_store.append(parent, row)
 		cursor.close()

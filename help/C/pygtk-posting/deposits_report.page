@@ -5,6 +5,7 @@
   <info>
   <link type="guide" xref="reports#other"/>
   <link type="seealso" xref="deposits"/>
+  <link type="seealso" xref="card_payouts"/>
   <desc>Past bank deposits and the payments in each.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
@@ -16,7 +17,14 @@
 
   <p><guiseq><gui>Reports</gui><gui>Deposits</gui></guiseq> lists every bank
   deposit made in <link xref="deposits"/>, with its date and amount. Open a
-  deposit to see the customer payments that went into it. The window menu has
+  deposit to see the customer payments that went into it.</p>
+
+  <p>A payout from your card processor is listed as well, with <gui>Card
+  payout</gui> as its description. Its fee is below its payments, as an amount
+  below zero, so they add up to what came to the bank. See <link
+  xref="card_payouts"/>.</p>
+
+  <p>The window menu has
   <gui>Expand all</gui>, <gui>Collapse all</gui> and <gui>Export to
   pdf</gui>.</p>
 

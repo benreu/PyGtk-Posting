@@ -87,6 +87,59 @@ class Deposit:
 		c.close()
 		return deposit_id
 
+class CardPayout:
+	'''what a card processor paid into the bank for the card payments it took.
+	The payments were posted in full to a holding account when they were made;
+	this takes them out of it, with the processor's fee to an expense account
+	and the rest to the bank. Any of the three amounts can be below zero, when
+	more was refunded than sold, and then it goes on the other side.
+
+	The bank's line carries no source_type: the payments point at it, as they
+	do at the line of a check deposit'''
+	def __init__ (self, date):
+
+		self.date = date
+		c = DB.cursor()
+		c.execute ("INSERT INTO gl_transactions (date_inserted) "
+							"VALUES (%s) RETURNING id", (date,))
+		self.transaction_id = c.fetchone()[0]
+		c.close()
+
+	def _debit (self, account, amount, description, source_type = None):
+		side = 'debit_account' if amount > 0 else 'credit_account'
+		c = DB.cursor()
+		c.execute("INSERT INTO gl_entries "
+					"(" + side + ", amount, date_inserted, "
+					"transaction_description, gl_transaction_id, source_type) "
+					"VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+					(account, abs(amount), self.date, description,
+					self.transaction_id, source_type))
+		entry_id = c.fetchone()[0]
+		c.close()
+		return entry_id
+
+	def bank (self, amount, bank_account):
+		return self._debit(bank_account, amount, 'Card payout')
+
+	def fee (self, amount, expense_account):
+		self._debit(expense_account, amount, 'Card payout fee',
+						'card_payout_fee')
+
+	def payments (self, amount, holding_account):
+		self._debit(holding_account, -amount, 'Card payout', 'card_payout')
+
+	def paid_out (self, payment_ids, deposit_id):
+		'''mark the payments as banked by this payout. False when one of them
+		already was, by somebody at another workstation'''
+		c = DB.cursor()
+		c.execute("UPDATE payments_incoming "
+					"SET (deposit, gl_entries_deposit_id) = (True, %s) "
+					"WHERE id = ANY(%s) AND gl_entries_deposit_id IS NULL",
+					(deposit_id, payment_ids))
+		marked = c.rowcount
+		c.close()
+		return marked == len(payment_ids)
+
 class CustomerInvoicePayment:
 	def __init__ (self, date, total):
 

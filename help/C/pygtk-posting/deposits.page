@@ -6,6 +6,7 @@
   <link type="guide" xref="accounting"/>
   <link type="seealso" xref="deposits_report"/>
   <link type="seealso" xref="customer_payment"/>
+  <link type="seealso" xref="card_payouts"/>
   <desc>Take checks and cash to the bank.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
@@ -16,7 +17,9 @@
   <title>Process deposits</title>
 
   <p><guiseq><gui>Accounting</gui><gui>Process deposits</gui></guiseq> lists
-  every check received that has not been deposited.</p>
+  every check received that has not been deposited. Card payments are not
+  taken to the bank; they come in through <link
+  xref="card_payouts"/>.</p>
 
   <steps>
     <item><p>Under <gui>Cheques</gui>, check <gui>Deposit</gui> on each check

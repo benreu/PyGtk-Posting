@@ -1,0 +1,107 @@
+<page xmlns="http://projectmallard.org/1.0/"
+      type="topic"
+      id="card_payouts">
+
+  <info>
+  <link type="guide" xref="accounting"/>
+  <link type="seealso" xref="customer_payment"/>
+  <link type="seealso" xref="deposits_report"/>
+  <desc>Move card payments to the bank when the card processor pays them
+  out.</desc>
+    <credit type="author">
+      <name>Reuben Rissler</name>
+      <email>pygtk.posting@gmail.com</email>
+    </credit>
+  </info>
+
+  <title>Card payouts</title>
+
+  <p>When a customer pays by card, the card processor, such as Square, Stripe
+  or your bank, takes the money first. A few days later it pays it into your
+  bank account, less its fee, often with several sales in one amount.
+  <guiseq><gui>Accounting</gui><gui>Card payouts</gui></guiseq> lists the card
+  payments that have not been paid out yet, and is where you enter each amount
+  that comes to the bank.</p>
+
+  <section id="sale">
+  <title>From the sale to the bank</title>
+  <steps>
+    <item><p>Charge the card with the processor's terminal, app or payment
+    page. Posting does not do this, and must never be given a card
+    number.</p></item>
+    <item><p>Enter the full amount as a <gui>Card</gui> payment in
+    <link xref="customer_payment#card"/>, or in
+    <link xref="miscellaneous_revenue"/> when there is no invoice.</p></item>
+    <item><p>When the money reaches your bank, open <gui>Card payouts</gui>.
+    The processor's payout report says which sales were in it. Check
+    <gui>Paid out</gui> on each of them.</p></item>
+    <item><p>Type what the bank got in <gui>Bank received</gui>, and the
+    <gui>Date</gui> it got it. Choose the <gui>Bank account</gui>; when you
+    have only one that takes deposits, it is chosen for you.</p></item>
+    <item><p>What is missing is the <gui>Fee</gui>, shown with the part of the
+    sales it makes up. Most processors keep about 3%. If it is far more, a
+    payment is checked that was not in this payout, or the amount is
+    wrong.</p></item>
+    <item><p>Choose the expense account for it under <gui>Fee account</gui>.
+    The next time, the same one is chosen for you.</p></item>
+    <item><p>Click <gui>Post payout</gui>. The payments leave the list, and the
+    window is ready for the next payout.</p></item>
+  </steps>
+  <p>For example, a customer pays 100.00 by card, and 97.10 comes to the bank.
+  The sale is 100.00, the fee is 2.90, and the
+  <link xref="bank_statement"/> has <gui>Card payout</gui> for 97.10, the same
+  as the bank's own.</p>
+  <p>Always enter the sale in full, not what is left after the fee. The fee is
+  an expense, and at the end of the year the processor reports your sales in
+  full on form 1099-K.</p>
+  </section>
+
+  <section id="missing">
+  <title>When it cannot be posted</title>
+  <p>The button says what is missing:</p>
+  <list>
+    <item><p><gui>No payments selected</gui>: check <gui>Paid out</gui> on at
+    least one.</p></item>
+    <item><p><gui>Bank amount is $0.00</gui>, <gui>No date selected</gui>,
+    <gui>No bank account selected</gui>, or <gui>No fee account
+    selected</gui>.</p></item>
+    <item><p><gui>More than the payments come to</gui>: the bank cannot get
+    more than the customers paid. A payment is not checked yet, or was never
+    entered.</p></item>
+    <item><p><gui>Parent fee account selected</gui>: choose one of the accounts
+    under it.</p></item>
+  </list>
+  <p>The bank accounts are the ones with <gui>Bank account (used for
+  deposits)</gui> checked in <link xref="accounts_configuration"/>.</p>
+  </section>
+
+  <section id="refunds">
+  <title>Refunds and disputes</title>
+  <p>When you pay a customer back on their card, enter a <gui>Card</gui>
+  payment below zero, as in <link xref="customer_payment#refund"/>. It is
+  listed here below zero. Check it along with the sales in the payout it was
+  taken out of.</p>
+  <p>When a customer disputes a payment, their bank takes the money back, and
+  the processor usually charges a fee for it. Enter the amount the same way,
+  below zero. What the customer still owes you is then back on their
+  account.</p>
+  <p>If more was refunded than sold, the processor takes the difference out of
+  your bank account. Type <gui>Bank received</gui> below zero. For a dispute of
+  100.00 with a fee of 15.00, type -115.00.</p>
+  </section>
+
+  <section id="monthly">
+  <title>Monthly fees</title>
+  <p>A fee that does not belong to any sale, such as a monthly charge or the
+  rent of a terminal, is not a payout. Enter it with <gui>Add bank
+  charge</gui> in the <link xref="bank_statement"/>.</p>
+  </section>
+
+  <section id="corrections">
+  <title>Where to find it later</title>
+  <p>Each payout is listed in <link xref="deposits_report"/>, with its payments
+  and its fee. Once a payment is paid out, its amount and type can no
+  longer be changed in <link xref="payments_received"/>.</p>
+  </section>
+
+</page>

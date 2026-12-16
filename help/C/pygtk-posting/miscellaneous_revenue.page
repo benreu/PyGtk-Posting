@@ -38,8 +38,8 @@
 
   <p>Until it can be posted, a message says what is missing, for instance
   <gui>Amount does not match total</gui>. A check or cash payment then waits
-  in <link xref="deposits"/>. A card payment waits to be paid out, see <link
-  xref="customer_payment#card"/>.</p>
+  in <link xref="deposits"/>. A card payment waits in <link
+  xref="card_payouts"/>.</p>
   <p>To pay some of it back, post it again with the amounts below zero.</p>
 
 </page>

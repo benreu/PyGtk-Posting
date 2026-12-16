@@ -872,9 +872,9 @@
                       <object class="GtkMenuItem" id="menuitem68">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="label" translatable="yes">Credit card merchant</property>
+                        <property name="label" translatable="yes">Card payouts</property>
                         <property name="use-underline">True</property>
-                        <signal name="activate" handler="credit_card_merchant_activated" swapped="no"/>
+                        <signal name="activate" handler="card_payouts_activated" swapped="no"/>
                       </object>
                     </child>
                     <child>

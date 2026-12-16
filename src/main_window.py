@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 UI_FILE = ui_directory + "/main_window.ui"
 
 invoice_window = None
-ccm = None
+card_payouts_window = None
 
 class MainGUI :
 	time_clock_object = None
@@ -183,13 +183,13 @@ class MainGUI :
 		import customer_finance_charge
 		customer_finance_charge.CustomerFinanceChargeGUI()
 
-	def credit_card_merchant_activated (self, menuitem):
-		global ccm
-		if ccm == None or ccm.exists == False:
-			import credit_card_merchant
-			ccm = credit_card_merchant.CreditCardMerchantGUI()
+	def card_payouts_activated (self, menuitem):
+		global card_payouts_window
+		if card_payouts_window == None or card_payouts_window.exists == False:
+			import card_payouts
+			card_payouts_window = card_payouts.CardPayoutsGUI()
 		else:
-			ccm.window.present()
+			card_payouts_window.window.present()
 
 	def admin_login_clicked (self, menuitem):
 		admin_utils.toggle_admin()

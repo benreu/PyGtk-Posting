@@ -320,8 +320,8 @@ TRANSACTION_BRANCHES = [
 '''What wrote the entry, read off gl_entries itself, for the postings that keep
 no pointer back to any document: a bank charge, a voided check, a hand written
 journal entry, a bank to credit card transfer, a card fee, a cash or check
-deposit, the payable leg of a vendor payment, miscellaneous revenue. Added by
-0.7.33; null on everything posted before it, and no backfill was possible, so an
+deposit, the payable leg of a vendor payment, miscellaneous revenue, the fee and
+the payments of a card payout. Added by 0.7.33; null on everything posted before it, and no backfill was possible, so an
 older entry of these kinds still falls through to the last branch of all.
 
 This resolves last of the three, because it is the weakest evidence: it names the
@@ -342,6 +342,8 @@ SOURCE_TYPE_BRANCH = (
 			"WHEN 'deposit_check' THEN 'Check deposit' "
 			"WHEN 'vendor_payment' THEN 'Vendor payment' "
 			"WHEN 'misc_revenue' THEN 'Miscellaneous revenue' "
+			"WHEN 'card_payout' THEN 'Card payout' "
+			"WHEN 'card_payout_fee' THEN 'Card payout fee' "
 			"ELSE ge.source_type END, "
 		"ge.id, ge.source_id, NULL, "
 		"CASE WHEN ge.check_number IS NOT NULL "

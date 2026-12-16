@@ -20,7 +20,7 @@
   <gui>All customers</gui>. Each payment shows how it was paid and whether it
   has been <gui>Deposited</gui>. <gui>Transfer</gui> is money that went
   straight to a bank account, and <gui>Credit card</gui> a card payment, which
-  the card processor pays out later. The total is below the list.
+  the card processor pays out later; see <link xref="card_payouts"/>. The total is below the list.
   <gui>Report hub</gui>, in the window menu, exports it; see <link
   xref="report_hub"/>.</p>
 
@@ -30,8 +30,10 @@
   date, amount, type or description in the list. It asks for the
   administrator password. A payment in a closed <link
   xref="fiscal_years">fiscal year</link> cannot be changed, and a payment
-  can only be given a date in an active one. The amount of a payment already
-  deposited cannot be changed either.</p>
+  can only be given a date in an active one. Once a payment is deposited or
+  paid out, only its date can be changed.</p>
+  <note><p>Changing the <gui>Amount</gui> does not work yet. It stops with an
+  error, and the amount stays as it was.</p></note>
   </section>
 
 </page>

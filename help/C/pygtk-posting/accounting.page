@@ -13,6 +13,6 @@
 
   <title>Accounting menu</title>
 
-  <p>The <gui>Accounting</gui> menu works on the general ledger directly: reconciling the bank and credit cards, depositing payments, paying bills and loans, and entering transactions by hand.</p>
+  <p>The <gui>Accounting</gui> menu works on the general ledger directly: reconciling the bank and credit cards, depositing payments, entering what your card processor pays out, paying bills and loans, and entering transactions by hand.</p>
 
 </page>
