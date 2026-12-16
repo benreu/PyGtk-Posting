@@ -18,7 +18,6 @@ NOT_OURS = ('py3o', 'linuxzpl', 'pyjon', '__pycache__')
 
 # windows that open no help, and why
 EXEMPT = {
-	'traceback_handler.py': 'the error window, which shows a traceback',
 	'db/database_backup.py': 'a progress window that closes itself',
 	'db/database_restore.py': 'a progress window that closes itself',
 	'modules/simple_example.py': 'a sample for writing a module',

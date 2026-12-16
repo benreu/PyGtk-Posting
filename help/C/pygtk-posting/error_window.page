@@ -1,0 +1,64 @@
+<page xmlns="http://projectmallard.org/1.0/"
+      type="topic"
+      id="error_window">
+
+  <info>
+  <link type="guide" xref="index#basics"/>
+  <link type="seealso" xref="view_log"/>
+  <desc>What to do when PyGtk Posting says something went wrong.</desc>
+    <credit type="author">
+      <name>Reuben Rissler</name>
+      <email>pygtk.posting@gmail.com</email>
+    </credit>
+  </info>
+
+  <title>Something went wrong</title>
+
+  <p>This window opens when PyGtk Posting runs into an error it has no better
+  message for. The first line says what happened, as far as PyGtk Posting can
+  tell. You can close the window and go on working.</p>
+
+  <p>What you were doing was not finished. If part of it had not been saved,
+  that part is undone, and the window says so. Look at what you were working on
+  before doing it again: anything saved before the error is still
+  there.</p>
+
+  <section id="report">
+    <title>Sending a report</title>
+    <p>A report tells whoever looks after PyGtk Posting what happened. Type
+    what you were doing in the box first; it is often what finds the
+    fault. Then use one of these:</p>
+    <list>
+      <item><p><gui>Email</gui> opens a <link
+      xref="send_email">message</link> with the report attached, addressed to
+      the developers. Nothing is sent until you click <gui>Send</gui>. This
+      needs a <link xref="settings#mail_accounts">mail account</link> and a
+      working database; without them, save the report and send it from another
+      mail program.</p></item>
+      <item><p><gui>Save</gui> saves the report as a text file.</p></item>
+      <item><p><gui>Copy</gui> copies it, to paste somewhere else.</p></item>
+    </list>
+    <p>Click <gui>The report</gui> to read what it says. It holds the error,
+    any other errors of this session, the values PyGtk Posting was working
+    with, the versions of the programs involved and the end of <link
+    xref="view_log">the log</link>. Passwords are left out, but names and
+    amounts can be in it.</p>
+  </section>
+
+  <section id="again">
+    <title>When it happens again</title>
+    <p>While the window is open, the same error is only counted, and another
+    error is added to the report. Check <gui>Don't show this error again until
+    Posting is restarted</gui> before closing the window when an error keeps
+    coming back and can be worked around. It is still written to the
+    log.</p>
+  </section>
+
+  <section id="crash">
+    <title>When PyGtk Posting closed by itself</title>
+    <p>If PyGtk Posting stopped suddenly, this window tells about it the next
+    time it is started, once. The report then holds the log of the session that
+    stopped.</p>
+  </section>
+
+</page>

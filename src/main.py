@@ -44,7 +44,7 @@ def main_app (log_file, database, dev_mode):
 	# missing or broken is in the log and on the screen too
 	import gi
 	gi.require_version('Gtk', '3.0')
-	from gi.repository import Gtk
+	from gi.repository import Gtk, GLib
 	import traceback_handler
 	traceback_handler.install()
 	import constants
@@ -60,6 +60,7 @@ def main_app (log_file, database, dev_mode):
 	else:
 		from db import database_tools
 		database_tools.GUI(True)
+	GLib.idle_add(traceback_handler.show_last_crash)
 	Gtk.main()
 
 def startup_failed ():

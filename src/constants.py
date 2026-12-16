@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 # the release number. create_deb.py stamps it into the debian control file
 # and the about dialog shows it, so this is the only place it is written
 VERSION = "0.5.35"
+# where an error report is sent
+SUPPORT_ADDRESS = "pygtk.posting@gmail.com"
 
 dev_mode = False
 is_admin = False

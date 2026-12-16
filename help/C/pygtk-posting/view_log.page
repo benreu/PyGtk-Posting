@@ -4,7 +4,8 @@
 
   <info>
   <link type="guide" xref="index#basics"/>
-  <desc>What PyGtk Posting has printed while running.</desc>
+  <link type="seealso" xref="error_window"/>
+  <desc>What PyGtk Posting has written down while running.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
       <email>pygtk.posting@gmail.com</email>
@@ -14,17 +15,33 @@
   <title>The log</title>
 
   <p><guiseq><gui>Help</gui><gui>View log</gui></guiseq> shows the log of this
-  session: the messages and errors PyGtk Posting has printed since it started.
-  When something goes wrong, the log is what to send to whoever looks after
-  PyGtk Posting. The log is read again each time you click into the
-  window.</p>
+  session: the messages and errors of PyGtk Posting since it started, with the
+  time of each. When something goes wrong, the log is what to send to whoever
+  looks after PyGtk Posting.</p>
 
-  <note><p>The log is only kept when PyGtk Posting is started with
-  <cmd>run.sh</cmd> or from the installed program. Otherwise the window says
-  the log file was not found.</p></note>
+  <p>The list on the left holds every session there is a log of, newest first,
+  with the number of errors in it. Click one to read it. The log of this
+  session is read again each time you click into the window.</p>
 
-  <p>Every session's log is kept in <file>~/.config/posting/logs</file>,
-  named by the date and time PyGtk Posting was started, so the log of a
-  session that has ended can still be read there.</p>
+  <list>
+    <item><p><gui>Errors only</gui> leaves out everything but the
+    errors.</p></item>
+    <item><p>Type in <gui>Find</gui> and press <key>Enter</key> to go to the
+    next place that text is in the log. After the last one it starts again at
+    the top. The box turns red when the text is not there.</p></item>
+    <item><p><gui>Save</gui> saves the log as a text file, the way the window
+    shows it.</p></item>
+    <item><p><gui>Email</gui> opens a <link xref="send_email">message</link>
+    with the log attached. Nothing is sent until you click
+    <gui>Send</gui>.</p></item>
+  </list>
+
+  <note style="important"><p>A log can name customers, products and amounts,
+  because an error from the database says which row it is about. Read it before
+  sending it to anybody.</p></note>
+
+  <p>The logs are kept in <file>~/.config/posting/logs</file>, one file for
+  each session, named by the date and time it started. Another company that is
+  opened has a log of its own. PyGtk Posting never deletes them.</p>
 
 </page>

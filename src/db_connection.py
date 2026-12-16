@@ -51,6 +51,22 @@ def is_connection_lost(exc, real_conn):
 	return False
 
 
+def connection_was_lost(exc):
+	'''Whether an error that reached a handler means the connection went,
+	rather than the server being there and refusing something. The connection
+	cannot be asked: it may have been replaced by a working one since.
+
+	psycopg2 raises OperationalError for a lock somebody else holds, a deadlock
+	and a full disk too. Those carry the server's code for it; an error from
+	the connection itself has none, or one that says the server is going.'''
+	if isinstance(exc, psycopg2.InterfaceError):
+		return 'cursor already closed' not in str(exc) # that is our own doing
+	if isinstance(exc, psycopg2.OperationalError):
+		code = getattr(exc, 'pgcode', None)
+		return code is None or code.startswith('08') or code.startswith('57P')
+	return False
+
+
 def unconfigured(database):
 	"the placeholder row a new local_settings starts with, never filled in"
 	return database in (None, 'None')
@@ -514,6 +530,45 @@ class DBConnection:
 		return getattr(self._real, name)
 
 
+def undo_unfinished():
+	'''Roll back what a handler that died left open on the shared connection.
+	Left alone it takes every other window down with it, "current transaction
+	is aborted", or is committed half done by the next one that saves.
+
+	Returns whether there may have been something to undo, and None when this is
+	not the moment. Gtk carries on after an error in a handler, and so does
+	another handler that was running it: rolling back under that one would undo
+	the first half of what it is writing and let it commit the second. So only
+	with nothing but the main loop below us - one dispatch deep, and not while
+	the program is still starting, when an upgrade may be what is running.'''
+	if Gtk.main_level() != 1 or GLib.main_depth() > 1:
+		return None
+	if DB is None or DB._reconnecting or DB._real is None \
+											or DB._real.closed != 0:
+		return False
+	status = DB._real.get_transaction_status()
+	if status == psycopg2.extensions.TRANSACTION_STATUS_INERROR:
+		undone = True
+	elif status == psycopg2.extensions.TRANSACTION_STATUS_INTRANS:
+		undone = _has_written()
+	else:
+		return False
+	DB.rollback()
+	return undone
+
+
+def _has_written():
+	"whether the open transaction changed, or locked, anything"
+	try:
+		cursor = DB._real.cursor()
+		cursor.execute("SELECT txid_current_if_assigned() IS NOT NULL")
+		written = cursor.fetchone()[0]
+		cursor.close()
+	except psycopg2.Error:
+		return True
+	return written
+
+
 @contextlib.contextmanager
 def background_connection():
 	"""A private psycopg2 connection for queries run on a worker thread.
@@ -561,7 +616,7 @@ def _show_connection_error():
 	return False
 
 
-def _report_connection_error():
+def report_connection_error():
 	global _connection_error_showing
 	if DB is not None and DB._reconnecting:
 		return  # the reconnect dialog is already up and the call will be retried
@@ -589,9 +644,11 @@ class _SafeSignalProxy:
 			try:
 				return attr(*args, **kwargs)
 			except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
+				if not connection_was_lost(e):
+					raise # the error window says what it was
 				log.exception("%s.%s failed on the database connection",
 								type(self._target).__name__, name)
-				_report_connection_error()
+				report_connection_error()
 		return wrapper
 
 

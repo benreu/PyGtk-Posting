@@ -31,14 +31,55 @@ which may be busy or on its way out.
 Standard library only. A missing psycopg2 is a thing to report, so nothing
 here may need it.'''
 
-import datetime, faulthandler, logging, os, signal, subprocess, sys, \
-		threading, traceback
+import datetime, errno, faulthandler, logging, os, platform, re, reprlib, \
+		signal, subprocess, sys, threading, traceback
 
 LOG_DIR = os.path.join(os.path.expanduser('~'), '.config', 'posting', 'logs')
 SRC = os.path.dirname(os.path.abspath(__file__))
+# where Posting's own code is: here, and the modules a user has added
+OWN = (SRC + os.sep, os.path.join(os.path.dirname(LOG_DIR), 'modules') + os.sep)
 LINE_FORMAT = '%(asctime)s %(levelname)s %(name)s: %(message)s'
 # they report every font table and style sheet they read
 CHATTY = ('weasyprint', 'fontTools', 'matplotlib', 'PIL')
+
+# between the failing line of a window and psycopg2 there is always the same
+# line of these, which says nothing about where an error came from
+WRAPPERS = ('db_connection.py', )
+# a report is read and mailed, so the variables of the modules that handle
+# passwords stay out of it, and so does any variable named like one
+PRIVATE_MODULES = ('db_connection.py', 'credentials.py', 'emailing.py',
+				'imap_sync.py', 'sqlite_utils.py', 'settings.py',
+				'database_tools.py', 'database_backup.py',
+				'database_restore.py')
+PRIVATE_NAME = re.compile(r'passw|pwd|secret|token|credential|params|typed',
+							re.IGNORECASE)
+REPORT_LOG_LINES = 200
+REPORT_PROBLEMS = 10
+# what an error means to whoever is using the program. The codes are the
+# database's own: https://www.postgresql.org/docs/current/errcodes-appendix.html
+DATABASE_ERRORS = {
+	'23505': "Something with that name or number is already there.",
+	'23503': "This is still used somewhere else, or belongs to something "
+				"that has been deleted.",
+	'23502': "Something that has to be filled in was left empty.",
+	'23514': "The database does not accept one of the values.",
+	'22P02': "One of the values is not a number or date that can be read.",
+	'22003': "One of the numbers is too large.",
+	'22007': "One of the dates can not be read.",
+	'22008': "One of the dates does not exist.",
+	'42501': "The database login that Posting uses is not allowed to do this.",
+	'42P01': "The database is not at the version this Posting was made for.",
+	'42703': "The database is not at the version this Posting was made for.",
+	'55P03': "Somebody else is working on this right now. Try again when "
+				"they are finished.",
+	'40P01': "Two people changed the same thing at once. Try again.",
+	'40001': "Two people changed the same thing at once. Try again.",
+	'57014': "The database took too long, so this was stopped.",
+	'53100': "The disk of the database server is full.",
+	'25P02': "An error just before this one stopped this as well. Try again."}
+UNEXPECTED = "Posting ran into a problem it was not ready for."
+CRASH = 'Fatal Python error' # what faulthandler starts a dump with
+CRASH_SEEN = 'this crash has been shown'
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +100,8 @@ class Problem:
 		self.kind = type_.__name__
 		self.message = str(value).strip()
 		self.text = ''.join(traceback.format_exception(type_, value, tb))
+		self.explanation = explain(value)
+		self.details = details(value, tb)
 		self.where = where # the thread, when it is not the main one
 		self.count = 0
 		self.first = self.last = None
@@ -191,12 +234,276 @@ def _note (type_, value, tb, where):
 					*key[:3], count)
 	return problem
 
+def own_frames (tb):
+	"(frame, line number) of Posting's own code in a traceback, outermost first"
+	frames = list(traceback.walk_tb(tb))
+	useful = [(frame, line) for frame, line in frames if
+				os.path.basename(frame.f_code.co_filename) not in WRAPPERS]
+	own = [(frame, line) for frame, line in useful
+				if frame.f_code.co_filename.startswith(OWN)]
+	return own or useful or frames
+
 def place (tb):
 	'''(file name, line) of the innermost line of Posting's own in a
 	traceback, or of the innermost line of all.'''
-	frames = traceback.extract_tb(tb)
+	frames = own_frames(tb)
 	if not frames:
 		return ('?', 0)
-	own = [f for f in frames if f.filename.startswith(SRC + os.sep)]
-	frame = (own or frames)[-1]
-	return (os.path.basename(frame.filename), frame.lineno)
+	frame, line = frames[-1]
+	return (os.path.basename(frame.f_code.co_filename), line)
+
+def explain (error):
+	"one sentence about an error, for somebody who does not read tracebacks"
+	code = getattr(error, 'pgcode', None)
+	if code in DATABASE_ERRORS:
+		return DATABASE_ERRORS[code]
+	if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+		return "The disk is full."
+	if isinstance(error, FileNotFoundError) and error.filename:
+		return "%s was not found." % error.filename
+	if isinstance(error, PermissionError) and error.filename:
+		return "Posting is not allowed to use %s." % error.filename
+	if isinstance(error, ImportError):
+		return "Something Posting needs is missing: %s" % error
+	return UNEXPECTED
+
+def details (error, tb):
+	'''What the traceback leaves out: the values the failing function was
+	working with - which is what explains a division by zero - and the
+	statement, when the database refused one. Text, never the objects.'''
+	frames = own_frames(tb)
+	if not frames:
+		return ''
+	frame = frames[-1][0]
+	if os.path.basename(frame.f_code.co_filename) in PRIVATE_MODULES:
+		return ''
+	lines = []
+	if frame.f_code.co_name != '<module>':
+		lines.append("Values in %s():" % frame.f_code.co_name)
+		for name, value in frame.f_locals.items():
+			if PRIVATE_NAME.search(name):
+				value = '(left out)'
+			else:
+				value = shorten(value)
+			lines.append("    %s = %s" % (name, value))
+	query = getattr(getattr(error, 'cursor', None), 'query', None)
+	if isinstance(query, bytes):
+		lines.append("The statement:")
+		lines.append("    " + query.decode('utf-8', 'replace')[:2000])
+	return '\n'.join(lines)
+
+class _Repr (reprlib.Repr):
+	def __init__ (self):
+		super().__init__()
+		self.maxstring = self.maxother = 120
+		self.maxdict = self.maxlist = self.maxtuple = 8
+	def repr1 (self, value, level):
+		if isinstance(value, dict):
+			# one level in, a password has a name just the same
+			value = {key: '(left out)' if PRIVATE_NAME.search(str(key)) else
+						inside for key, inside in value.items()}
+		return super().repr1(value, level)
+
+def shorten (value):
+	if isinstance(value, (bytes, bytearray, memoryview)): # a whole PDF
+		return "<%s bytes>" % len(value)
+	try:
+		return _Repr().repr(value)
+	except Exception as e: # some other object's __repr__
+		return "<%s that can not be shown: %s>" % (type(value).__name__, e)
+
+######################## reports
+
+def environment ():
+	'''What this Posting is and what it runs on, as (name, value) pairs. Each
+	is asked for on its own: this runs when something is already broken, and
+	what can not be told must not take the rest of the report with it.'''
+	facts = []
+	for name, ask in (("Time", _time), ("Computer", platform.node),
+						("Posting", _posting), ("Database", _database),
+						("Made for database version", _database_version),
+						("System", _system),
+						("Python", platform.python_version),
+						("Gtk", _gtk), ("psycopg2", _psycopg2)):
+		try:
+			facts.append((name, ask()))
+		except Exception as e:
+			facts.append((name, "unknown (%s: %s)" % (type(e).__name__, e)))
+	return facts
+
+def _time ():
+	return datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+def _posting ():
+	import constants
+	return "%s, %s" % (constants.VERSION,
+						"installed" if constants.installed else SRC)
+
+# what is not imported yet is not what went wrong, so these only look
+
+def _database ():
+	db = getattr(sys.modules.get('db_connection'), 'DB', None)
+	if db is None:
+		return "not connected"
+	number = db.server_version # kept by libpq; asks the server nothing
+	return "%s, PostgreSQL %s.%s" % (db.db_name, number // 10000,
+										number % 10000)
+
+def _database_version ():
+	version = sys.modules.get('db.version')
+	if version is None:
+		return "not checked yet"
+	return "%s.%s" % (version.VERSION_MAJOR, version.VERSION_MINOR)
+
+def _system ():
+	try:
+		name = platform.freedesktop_os_release()['PRETTY_NAME']
+	except (OSError, KeyError):
+		return platform.platform()
+	return "%s, %s" % (name, platform.release())
+
+def _gtk ():
+	gtk = sys.modules.get('gi.repository.Gtk')
+	if gtk is None:
+		return "not loaded"
+	return "%s.%s.%s" % (gtk.get_major_version(), gtk.get_minor_version(),
+							gtk.get_micro_version())
+
+def _psycopg2 ():
+	psycopg2 = sys.modules.get('psycopg2')
+	return "not loaded" if psycopg2 is None else psycopg2.__version__
+
+def report (problem = None, note = '', window = '', log_path = None):
+	'''Everything somebody needs to find the fault, as plain text: to read,
+	copy, save or mail. problem comes first; whatever else went wrong in this
+	session follows, as the first error is often what caused the rest.'''
+	parts = ["PyGtk Posting error report", ""]
+	parts += ["%s: %s" % fact for fact in environment()]
+	if window:
+		parts.append("Window: %s" % window)
+	if note.strip():
+		parts += ["", "What was being done:", note.strip()]
+	if problem is not None:
+		parts += ["", _ruled("The error")] + _about(problem)
+	others = [other for other in problems if other is not problem]
+	for other in others[-REPORT_PROBLEMS:]:
+		parts += ["", _ruled("Also in this session")] + _about(other)
+	lines = tail(log_path or path, REPORT_LOG_LINES)
+	if lines:
+		parts += ["", _ruled("The last lines of the log"), lines]
+	return '\n'.join(parts) + '\n'
+
+def _ruled (title):
+	return "---- %s %s" % (title, '-' * max(0, 70 - len(title)))
+
+def _about (problem):
+	parts = [problem.explanation]
+	if problem.count > 1:
+		parts.append("%s times, from %s to %s" % (problem.count,
+						problem.first.strftime('%H:%M:%S'),
+						problem.last.strftime('%H:%M:%S')))
+	elif problem.first:
+		parts.append("At %s" % problem.first.strftime('%H:%M:%S'))
+	if problem.where:
+		parts.append("In %s" % problem.where)
+	parts += ["", problem.text.rstrip()]
+	if problem.details:
+		parts += ["", problem.details]
+	return parts
+
+######################## reading logs
+
+def read (log_path):
+	"the text of a log; '' when there is none to read"
+	try:
+		with open(log_path, 'rb') as f:
+			# a text view stops at a NUL
+			return f.read().decode('utf-8', 'replace').replace('\0', '')
+	except (OSError, TypeError): # None: no log is kept
+		return ''
+
+def log_header (log_path):
+	"what goes above a log that leaves this computer"
+	return "PyGtk Posting log of %s\n%s\n\n" % (session_name(log_path),
+				'\n'.join("%s: %s" % fact for fact in environment()))
+
+def tail (log_path, count):
+	return '\n'.join(read(log_path).splitlines()[-count:])
+
+def sessions ():
+	"the path of every log there is, newest first"
+	try:
+		paths = [entry.path for entry in os.scandir(LOG_DIR) if entry.is_file()]
+	except OSError:
+		return []
+	# by name, which is when the session started; ':' in the older names
+	return sorted(paths, reverse = True, key = lambda p:
+							re.sub(r'\D', '', os.path.basename(p)[:19]))
+
+def session_name (log_path):
+	"2026-12-15 17:40, out of a log's file name"
+	found = re.match(r'(\d{4}-\d\d-\d\d)[_:](\d\d)[-:](\d\d)',
+						os.path.basename(log_path))
+	if found is None:
+		return os.path.basename(log_path)
+	return "%s %s:%s" % found.groups()
+
+ENTRY = re.compile(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ ([A-Z]+) ')
+TRACEBACK = 'Traceback (most recent call last):'
+
+def errors_only (text):
+	'''The errors in a log, with everything that belongs to them. An entry
+	runs to the next one. The logs from before 2026-12 have no entries, only
+	tracebacks, which end at the first line that is not indented.'''
+	kept = []
+	keeping = in_traceback = False
+	for line in text.splitlines():
+		entry = ENTRY.match(line)
+		if entry:
+			keeping = entry.group(1) in ('ERROR', 'CRITICAL')
+			in_traceback = False
+		elif line.startswith(CRASH):
+			keeping = True
+		elif line == TRACEBACK and not keeping:
+			in_traceback = True
+		if keeping or in_traceback:
+			kept.append(line)
+		if in_traceback and line != TRACEBACK and not line.startswith(' '):
+			in_traceback = False
+	return '\n'.join(kept)
+
+def error_count (text):
+	return text.count(TRACEBACK) + text.count(CRASH)
+
+def last_crash ():
+	'''The log of a session that ended in a hard crash - one no Python code
+	could catch, which closes the program on the spot - and has not been shown
+	yet. None when there is none. Only looks at the last few: a second company
+	may have been opened since.'''
+	for log_path in sessions()[:5]:
+		if log_path == path:
+			continue
+		text = read(log_path)
+		if CRASH in text:
+			return None if CRASH_SEEN in text else log_path
+	return None
+
+def crash_problem (log_path):
+	"the crash in log_path as a Problem, marked so it is shown only once"
+	text = read(log_path)
+	try:
+		with open(log_path, 'a') as f:
+			f.write("\n%s\n" % CRASH_SEEN)
+	except OSError as e:
+		log.warning("%s", e)
+	problem = Problem.__new__(Problem)
+	problem.key = ('crash', os.path.basename(log_path), 0)
+	problem.kind = 'Crash'
+	problem.message = ''
+	problem.text = text[text.rindex(CRASH):][:8000]
+	problem.explanation = ("Posting stopped by itself in the session that "
+							"started at %s." % session_name(log_path))
+	problem.details = problem.where = ''
+	problem.count = 1
+	problem.first = problem.last = None
+	return problem
