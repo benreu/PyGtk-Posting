@@ -103,12 +103,12 @@ class InvoiceHubGUI(Gtk.Builder):
 							"format_timestamp(i.date_printed), "
 							"COALESCE(format_date(i.date_paid), 'N/A'), "
 							"i.date_paid::text, "
-							"i.doc_type, "
+							"COALESCE(i.doc_type, ''), "
 							"i.tax::money, "
 							"i.subtotal::money, "
 							"i.total::money, "
 							"i.amount_due::money, "
-							"i.comments, "
+							"COALESCE(i.comments, ''), "
 							"c.name, "
 							"i.pdf_data "
 							"FROM invoices AS i "
@@ -136,8 +136,14 @@ class InvoiceHubGUI(Gtk.Builder):
 		c.close()
 
 	def populate_pdf_viewer (self, bytes):
+		"posting an invoice is what keeps its PDF, so a draft has none to show"
+		self.get_object('pdf_view_scrolled_window').set_visible(bytes != None)
+		self.get_object('no_preview_label').set_visible(bytes == None)
+		if bytes == None:
+			return
 		with tempfile.NamedTemporaryFile() as pdf_contents:
 			pdf_contents.file.write(bytes)
+			pdf_contents.file.flush()
 			file_url = 'file://' + pdf_contents.name
 			doc = EvinceDocument.Document.factory_get_document(file_url)
 		self.model = EvinceView.DocumentModel()

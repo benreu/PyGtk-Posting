@@ -32,7 +32,7 @@
     <p>Every line, including deleted ones marked <gui>Canceled</gui>, and the
     serial numbers sold on it.</p></item>
     <item><title><gui>Preview</gui></title>
-    <p>The invoice as it was printed when posted.</p></item>
+    <p>The invoice as it was printed when posted. A draft has none yet.</p></item>
   </terms>
 
 </page>
