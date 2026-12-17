@@ -82,7 +82,8 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		self.window = self.get_object('window1')
 		user_manual.bind_f1(self.window, "incoming_invoice")
 		self.window.show_all()
-		self.file_data = None
+		self.file_data = None # the PDF of the bill that is being entered
+		self.posted_ids = [] # the bills that were paid in this window
 
 	def destroy (self, widget):
 		for handler in self.handler_ids:
@@ -343,8 +344,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		total = self.save_incoming_invoice ()
 		cash_account = self.get_object('combobox3').get_active_id()
 		self.invoice.cash_payment (total, cash_account)
-		DB.commit()
-		self.emit('invoice_applied')
+		self.bill_posted()
 		self.set_buttons_insensitive()
 
 	def credit_card_payment_clicked (self, button):
@@ -355,8 +355,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		service_provider = self.service_provider_store[active][1]
 		description = "%s : %s" % (service_provider, transfer_number)
 		self.invoice.credit_card_payment (total, description, credit_card)
-		DB.commit()
-		self.emit('invoice_applied')
+		self.bill_posted()
 		self.set_buttons_insensitive()
 
 	def transfer_clicked (self, button):
@@ -367,8 +366,7 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		service_provider = self.service_provider_store[active][1]
 		description = "%s : %s" % (service_provider, transfer_number)
 		self.invoice.transfer (total, description, checking_account)
-		DB.commit()
-		self.emit('invoice_applied')
+		self.bill_posted()
 		self.set_buttons_insensitive()
 
 	def post_only_clicked (self,button):
@@ -381,12 +379,17 @@ class IncomingInvoiceGUI(Gtk.Builder):
 		active = self.get_object('combobox1').get_active()
 		description = self.service_provider_store[active][1]
 		self.invoice.check_payment(total, check_number, checking_account, description)
-		DB.commit()
-		self.emit('invoice_applied')
+		self.bill_posted()
 		check_number = get_check_number(checking_account)
 		self.get_object('entry7').set_text(str(check_number))
-		self.file_data = None
 		self.set_buttons_insensitive()
+
+	def bill_posted (self):
+		"its PDF is saved with it, and does not belong to the next one entered"
+		DB.commit()
+		self.file_data = None
+		self.posted_ids.append(self.invoice_id)
+		self.emit('invoice_applied')
 
 	def set_buttons_insensitive (self):
 		self.get_object('button3').set_sensitive(False)
@@ -448,10 +451,21 @@ class IncomingInvoiceGUI(Gtk.Builder):
 	def attach_button_clicked (self, button):
 		import pdf_attachment
 		paw = pdf_attachment.PdfAttachmentWindow(self.window)
-		paw.connect("pdf_optimized", self.optimized_callback)
+		paw.connect("pdf_optimized", self.optimized_callback,
+												len(self.posted_ids))
 
-	def optimized_callback (self, pdf_attachment_window):
-		self.file_data = pdf_attachment_window.get_pdf ()
+	def optimized_callback (self, pdf_attachment_window, bill):
+		'''bill is which one was being entered when that window was opened. It
+		can be left open while the bill is paid, and the PDF is still for it'''
+		pdf_data = pdf_attachment_window.get_pdf ()
+		if bill == len(self.posted_ids):
+			self.file_data = pdf_data
+			return
+		c = DB.cursor()
+		c.execute("UPDATE incoming_invoices SET attached_pdf = %s "
+					"WHERE id = %s", (pdf_data, self.posted_ids[bill]))
+		c.close()
+		DB.commit()
 
 	def print_and_post_clicked (self, button):
 		total = Decimal(self.get_object('spinbutton1').get_text())

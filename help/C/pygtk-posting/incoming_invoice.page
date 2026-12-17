@@ -28,7 +28,9 @@
     to mark one.</p></item>
     <item><p>Type the <gui>Invoice number / description</gui>, the
     <gui>Amount</gui>, and choose the <gui>Date</gui>. <gui>Attach</gui> keeps
-    a scan of the bill; see <link xref="pdf_attachment"/>.</p></item>
+    a scan of the bill; see <link xref="pdf_attachment"/>. It goes with this
+    bill only. When one receipt covers several bills, attach it to each of
+    them.</p></item>
     <item><p>Split the amount over the expense accounts it belongs to. Add a
     row with the add button beside the list, type its <gui>Percent</gui> or
     <gui>Amount</gui>, choose its <gui>Expense Account</gui> and add a
