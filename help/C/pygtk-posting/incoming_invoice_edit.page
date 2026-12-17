@@ -42,11 +42,12 @@
   stay in the ledger with no amount, and nothing is saved unless you click
   <gui>Save at 0.00</gui>.</p>
 
-  <note style="warning">
-    <p>Some older invoices were paid before payments were linked to their
-    invoices; <gui>with</gui> is blank when one of them opens. Saving does not
-    change such an invoice's payment, so do not change its amount here: the
-    ledger would be out of balance.</p>
+  <note>
+    <p>Some older bills were entered before payments were linked to their
+    bills. When one of them opens, a line at the top says so, and only its
+    service provider, description and attachment can be changed. Its amount,
+    date, expense rows and payment are locked, because the ledger would not
+    follow the change.</p>
   </note>
 
 </page>

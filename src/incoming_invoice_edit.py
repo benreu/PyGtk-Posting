@@ -67,6 +67,7 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		provider_completion.set_match_func(self.provider_match_func)
 		
 		self.populating = False
+		self.payment_linked = True # until the bill says otherwise
 		self.service_provider_store = self.get_object(
 													'service_provider_store')
 		self.expense_percentage_store = self.get_object(
@@ -106,7 +107,8 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 	def populate_incoming_invoice (self):
 		cursor = DB.cursor()
 		cursor.execute("SELECT contact_id::text, description, amount, "
-						"date_created, attached_pdf FROM incoming_invoices "
+						"date_created, attached_pdf, gl_entry_id IS NOT NULL "
+						"FROM incoming_invoices "
 						"WHERE id = %s", (self.invoice_id,))
 		for row in cursor.fetchall():
 			self.get_object('contact_combobox').set_active_id(row[0])
@@ -114,6 +116,7 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			self.get_object('spinbutton1').set_value(row[2])
 			self.calendar.set_date(row[3])
 			attached_pdf = row[4]
+			self.payment_linked = row[5]
 		cursor.execute("SELECT ge.id, 0, ge.amount, ge.amount::text, "
 						"ga.number, ga.name, 'N/A', iigeei.remark "
 						"FROM gl_entries ge "
@@ -135,6 +138,8 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			self.get_object('transaction_description_entry').set_text(row[1])
 			self.get_object('cheque_number_spin').set_value(row[2])
 		cursor.close()
+		if not self.payment_linked:
+			self.lock_posting ()
 		self.add_expense_totals ()
 		if attached_pdf != None:
 			dialog = self.get_object('attachment_dialog')
@@ -142,6 +147,13 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			dialog.hide()
 			if response == Gtk.ResponseType.ACCEPT:
 				self.file_data = attached_pdf
+
+	def lock_posting (self):
+		'''nothing says which ledger entries a bill from before they were linked
+		belongs to, so what is posted can not follow a change made here'''
+		for name in ('entry2', 'spinbutton1', 'box5', 'payment_grid'):
+			self.get_object(name).set_sensitive(False)
+		self.get_object('not_linked_label').set_visible(True)
 
 	def populate_service_providers (self, m=None, i=None):
 		self.populating = True
@@ -297,6 +309,10 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 		if self.get_object('contact_combobox').get_active() == -1:
 			payment_button.set_label('No service provider')
 			return # no service provider selected
+		if not self.payment_linked:
+			payment_button.set_label('Save edits')
+			payment_button.set_sensitive(True)
+			return # the rest is locked
 		if self.date == None:
 			payment_button.set_label(self.calendar.why_not ())
 			return
@@ -361,7 +377,22 @@ class EditIncomingInvoiceGUI(Gtk.Builder):
 			return False
 		return True
 
+	def save_not_linked (self):
+		c = DB.cursor()
+		c.execute("UPDATE incoming_invoices SET "
+					"(contact_id, description, attached_pdf) = (%s, %s, %s) "
+					"WHERE id = %s",
+					(self.get_object('contact_combobox').get_active_id(),
+					self.get_object('entry1').get_text(), self.file_data,
+					self.invoice_id))
+		DB.commit()
+		c.close()
+		self.window.destroy()
+
 	def save_edits_clicked (self, button):
+		if not self.payment_linked:
+			self.save_not_linked ()
+			return
 		if self.zero_amount_accepted () == False:
 			return
 		if self.reconciled_edit_accepted () == False:

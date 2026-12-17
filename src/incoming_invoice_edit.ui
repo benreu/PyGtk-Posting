@@ -469,7 +469,7 @@
         </child>
         <child>
           <!-- n-columns=6 n-rows=2 -->
-          <object class="GtkGrid">
+          <object class="GtkGrid" id="payment_grid">
             <property name="visible">True</property>
             <property name="can-focus">False</property>
             <child>
@@ -600,6 +600,27 @@
             <property name="expand">False</property>
             <property name="fill">True</property>
             <property name="position">3</property>
+          </packing>
+        </child>
+        <child>
+          <object class="GtkLabel" id="not_linked_label">
+            <property name="can_focus">False</property>
+            <property name="no_show_all">True</property>
+            <property name="margin_left">5</property>
+            <property name="margin_right">5</property>
+            <property name="margin_top">5</property>
+            <property name="margin_bottom">5</property>
+            <property name="label" translatable="yes">The payment of this bill is not linked to it. Only the service provider, the description and the attachment can be changed.</property>
+            <property name="wrap">True</property>
+            <property name="xalign">0</property>
+            <attributes>
+              <attribute name="weight" value="bold"/>
+            </attributes>
+          </object>
+          <packing>
+            <property name="expand">False</property>
+            <property name="fill">True</property>
+            <property name="position">0</property>
           </packing>
         </child>
       </object>

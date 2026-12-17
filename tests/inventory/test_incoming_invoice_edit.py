@@ -15,7 +15,7 @@ from gi.repository import Gtk
 DAY = date(2026, 6, 15)
 
 
-class EditIncomingInvoiceRowsTest(DBTestCase):
+class EditIncomingInvoiceTestCase(DBTestCase):
 	'''Edit Incoming Invoice saves every change to the expense rows: a row
 	added in the window is posted, a deleted row stays in the ledger at 0.00,
 	and the whole invoice can be zeroed once the user accepts the warning.
@@ -117,6 +117,8 @@ class EditIncomingInvoiceRowsTest(DBTestCase):
 			self.gui.save_edits_clicked(button)
 		return alert
 
+
+class EditIncomingInvoiceRowsTest(EditIncomingInvoiceTestCase):
 	def test_the_window_opens_with_both_rows_and_can_save(self):
 		self.assertEqual({row[0] for row in self.store},
 						{self.rent_entry, self.power_entry})
@@ -222,6 +224,78 @@ class EditIncomingInvoiceRowsTest(DBTestCase):
 		self.set_total(98.69)
 		self.gui.percent_render_edited(None, '0', '50')
 		self.assertEqual(self.store[0][3], '49.35')
+
+class NotLinkedTest(EditIncomingInvoiceTestCase):
+	'''a bill from before payments were linked to their bills. The window can
+	not tell which entries are its own, so it leaves the ledger alone'''
+
+	def setUp(self):
+		super().setUp()
+		self.cursor.execute("DELETE FROM incoming_invoices_gl_entry_expenses_ids "
+							"WHERE incoming_invoices_id = %s", (self.invoice_id,))
+		self.cursor.execute("UPDATE incoming_invoices SET gl_entry_id = NULL "
+							"WHERE id = %s", (self.invoice_id,))
+		self.DB.commit()
+		self.posted = self.ledger()
+		from incoming_invoice_edit import EditIncomingInvoiceGUI
+		self.linked_gui = self.gui
+		self.gui = EditIncomingInvoiceGUI(self.invoice_id)
+
+	def ledger(self):
+		self.cursor.execute("SELECT id, date_inserted, amount, debit_account, "
+							"credit_account, transaction_description, check_number "
+							"FROM gl_entries WHERE gl_transaction_id = %s "
+							"ORDER BY id", (self.transaction_id,))
+		return self.cursor.fetchall()
+
+	def test_what_is_posted_is_locked_and_the_window_says_why(self):
+		for name in ('entry2', 'spinbutton1', 'box5', 'payment_grid'):
+			self.assertFalse(self.gui.get_object(name).get_sensitive(), name)
+			self.assertTrue(self.linked_gui.get_object(name).get_sensitive())
+		self.assertTrue(self.gui.get_object('not_linked_label').get_visible())
+		self.assertFalse(
+				self.linked_gui.get_object('not_linked_label').get_visible())
+
+	def test_the_description_and_attachment_are_saved_and_nothing_else(self):
+		self.assertEqual(self.gui.get_object('button7').get_label(),
+							'Save edits')
+		self.assertTrue(self.gui.get_object('button7').get_sensitive())
+		self.gui.get_object('entry1').set_text('what it was for')
+		self.gui.file_data = b'%PDF the bill'
+		self.save().assert_not_called()
+		self.cursor.execute("SELECT description, attached_pdf, amount, "
+							"date_created, gl_entry_id FROM incoming_invoices "
+							"WHERE id = %s", (self.invoice_id,))
+		row = self.cursor.fetchone()
+		self.assertEqual((row[0], bytes(row[1])) + row[2:],
+							('what it was for', b'%PDF the bill',
+							Decimal('30.00'), DAY, None))
+		self.assertEqual(self.ledger(), self.posted)
+
+	def test_a_bill_without_a_transaction_can_be_saved(self):
+		self.cursor.execute("UPDATE incoming_invoices SET gl_transaction_id = "
+							"NULL WHERE id = %s", (self.invoice_id,))
+		self.DB.commit()
+		self.gui.get_object('entry1').set_text('never posted')
+		self.save()
+		self.assertEqual(self.one("SELECT description FROM incoming_invoices "
+							"WHERE id = %s", (self.invoice_id,)), 'never posted')
+
+	def test_a_bill_of_a_closed_year_can_still_be_described(self):
+		self.gui.date = None # what the calendar gives for a date it refuses
+		self.gui.check_if_all_entries_valid()
+		self.assertTrue(self.gui.get_object('button7').get_sensitive())
+
+	def test_the_reason_is_above_everything_else(self):
+		box = self.gui.get_object('box1')
+		self.assertIs(box.get_children()[0],
+						self.gui.get_object('not_linked_label'))
+
+	def test_it_still_needs_a_service_provider(self):
+		self.gui.get_object('contact_combobox').set_active(-1)
+		self.gui.check_if_all_entries_valid()
+		self.assertFalse(self.gui.get_object('button7').get_sensitive())
+
 
 if __name__ == '__main__':
 	unittest.main()
