@@ -157,6 +157,7 @@ def next_payment (due, count, period, paid):
 	the reminder is for the next payment, not for what was missed.'''
 	if due == None or period == None:
 		return None
+	count = max(count, 1)
 	if due > paid:
 		following = add_periods(due, count, period)
 		return following if (due - paid) * 2 <= following - due else due

@@ -299,7 +299,8 @@ WINDOWS = (
 	('vendor_payment', 'GUI', {'entry1': POSTS}),
 	('deposits', 'GUI', {'entry3': POSTS}),
 	('miscellaneous_revenue', 'MiscellaneousRevenueGUI', {'entry4': POSTS}),
-	('loans', 'LoanGUI', {'entry1': POSTS}),
+	('loans', 'LoanGUI', {'finish_date_entry': POSTS}),
+	('loan_edit', 'LoanEditGUI', {'entry1': POSTS, 'next_entry': ANY}),
 	('loan_payment', 'LoanPaymentGUI', {'entry1': POSTS}),
 	('double_entry_transaction', 'DoubleEntryTransactionGUI', {'entry1': POSTS}),
 	('card_payouts', 'CardPayoutsGUI', {'entry1': POSTS}),
@@ -438,7 +439,9 @@ class WindowsTest (DateTestCase):
 							[mock.call("'garbage' is not a date")] * 2)
 
 	def test_a_loan_is_not_created_without_a_date (self):
-		gui = self.open('loans', 'LoanGUI')
+		gui = self.open('loan_edit', 'LoanEditGUI')
+		self.get('combobox1').set_active(0)
+		self.get('entry2').set_text('Test loan')
 		self.type(self.get('entry1'), '3/4/1992')
 		with mock.patch('db.transactor.create_loan') as create_loan:
 			gui.save_clicked(None)

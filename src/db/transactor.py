@@ -1750,6 +1750,34 @@ def write_off_loan (loan_id, date, account):
 						loan.contact_id)
 	return loan.owed
 
+def delete_loan (loan_id):
+	'''a loan that was entered by mistake, with the entry that came with it. When
+	that paid off another loan, the other one is owed again. A loan that was given
+	a deposit that was in the books already leaves it there: that is the bank's.
+	The caller has made sure there are no payments on it.'''
+	cursor = DB.cursor()
+	cursor.execute("DELETE FROM loans WHERE id = %s RETURNING gl_entries_id",
+					(loan_id,))
+	gl_entries_id = cursor.fetchone()[0]
+	cursor.execute("SELECT gl_transaction_id FROM gl_entries "
+					"WHERE id = %s AND debit_account IS NOT NULL",
+					(gl_entries_id,))
+	row = cursor.fetchone()
+	if row != None:
+		cursor.execute("WITH payment AS "
+							"(DELETE FROM loan_payments "
+							"WHERE gl_entries_principal_id = %s "
+							"RETURNING loan_id) "
+						"UPDATE loans SET finished = False "
+						"WHERE id IN (SELECT loan_id FROM payment)",
+						(gl_entries_id,))
+		cursor.execute("DELETE FROM gl_entries WHERE id = %s", (gl_entries_id,))
+		cursor.execute("DELETE FROM gl_transactions WHERE id = %s "
+							"AND NOT EXISTS (SELECT 1 FROM gl_entries "
+								"WHERE gl_transaction_id = gl_transactions.id)",
+						row)
+	cursor.close()
+
 def correct_loan_interest (loan_id, interest, estimated = False):
 	'''changes how much of posted payments was interest, for {payment id:
 	interest}. The rest of each payment is principal, so the bank's line stays as

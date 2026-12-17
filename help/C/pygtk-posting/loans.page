@@ -16,22 +16,92 @@
   <title>Loans</title>
 
   <p><guiseq><gui>Accounting</gui><gui>Loans</gui></guiseq> lists the loans
-  recorded, and adds a new one under <gui>New loan</gui>:</p>
+  still being paid, what is owed on each, and when the next payment is due.
+  <gui>To confirm</gui> is how many payments have only an estimate of the
+  interest. Check <gui>Show finished</gui> to see the loans that are paid off as
+  well.</p>
+
+  <section id="new">
+  <title>New loan</title>
 
   <steps>
-    <item><p>Choose the <gui>Date started</gui> and the <gui>Contact</gui> who
-    lent the money, and type a <gui>Description</gui> and the
+    <item><p>Click <gui>New loan</gui>, choose the <gui>Lender</gui> and type a
+    <gui>Description</gui>, the <gui>Date started</gui> and the
     <gui>Amount</gui>.</p></item>
-    <item><p>Choose the <gui>Payment period</gui>: how many days, weeks,
-    months or years between payments. The main window's to-do list reminds you
-    when a payment is due.</p></item>
-    <item><p>Choose the <gui>Liability account</gui> the loan is owed on, and
-    the account the money was <gui>Deposited to</gui>. <gui>Refresh</gui>
-    reloads the accounts.</p></item>
+    <item><p>Choose the account the loan is <gui>Owed on</gui>.</p></item>
+    <item><p>Choose <gui>Where the money went</gui>, and which account or loan
+    that was. See below.</p></item>
+    <item><p>If it is paid back on a schedule, set how often, when the
+    <gui>Next payment</gui> is due and the <gui>Usual payment</gui>. The main
+    window's to-do list reminds you from that day on.</p></item>
+    <item><p>Set the <gui>Interest</gui> in percent a year and the <gui>Expense
+    account</gui> for it, if there is any. <link xref="loan_payment"/> uses both
+    for every payment.</p></item>
     <item><p>Click <gui>Save</gui>.</p></item>
   </steps>
 
-  <p>Payments are made in <link xref="loan_payment"/>, and the loan's history
-  is in <link xref="loan_payments"/>.</p>
+  <p>If the bank statement already put this money in the books, Posting finds
+  that entry and asks. Choose <gui>Use it</gui>, or the money is counted
+  twice.</p>
+  </section>
+
+  <section id="went">
+  <title>Where the money went</title>
+
+  <p>A loan is always two things: what you owe, and what you got for it.</p>
+
+  <terms>
+    <item><title><gui>Into the bank or cash drawer</gui></title>
+    <p>The money was deposited, or kept as cash.</p></item>
+    <item><title><gui>Paid off another loan</gui></title>
+    <p>Refinancing. The other loan gets a payment of this amount, and is finished
+    when nothing is left of it.</p></item>
+    <item><title><gui>Bought property, a vehicle or equipment</gui></title>
+    <p>The lender paid for something you own now. It needs an account of its own
+    under Assets, see <link xref="accounts_configuration"/>.</p></item>
+    <item><title><gui>Paid a credit card</gui></title>
+    <p>The lender paid the card directly.</p></item>
+    <item><title><gui>Paid an expense</gui></title>
+    <p>The loan counts as an expense on the day it started, so profit goes down
+    by it.</p></item>
+    <item><title><gui>Never came into these books</gui></title>
+    <p>You owed it before the books began, or used the money privately. It goes to
+    an account under Equities.</p></item>
+  </terms>
+
+  <p>Only an expense or an equity account changes Net worth, because then there is
+  nothing in the books to show for what you owe.</p>
+  </section>
+
+  <section id="change">
+  <title>Change a loan</title>
+
+  <list>
+    <item><p><gui>Edit</gui>, or a double click, changes the lender, the
+    description, the schedule and the interest. The amount, the date and the
+    accounts are in the ledger and stay.</p></item>
+    <item><p><gui>Pay</gui> opens <link xref="loan_payment"/>, and
+    <gui>History</gui> shows every payment in <link
+    xref="loan_payments"/>.</p></item>
+    <item><p><gui>Finish</gui> ends a loan. If something is still owed, choose the
+    date and the account that takes the rest. Use equity when the loan was
+    forgiven. Use the interest account when the rest is only left because too much
+    of the payments went to interest. <gui>Reopen</gui> takes the finished mark
+    off again, and leaves what was posted.</p></item>
+    <item><p><gui>Delete</gui> is for a loan that was entered by mistake. It
+    has to be in an open fiscal year, with no payments and not reconciled with the
+    bank.</p></item>
+  </list>
+  </section>
+
+  <section id="check">
+  <title>The check against the ledger</title>
+
+  <p>The list at the bottom has each account that loans are owed on, with what is
+  owed by the loans and by the ledger. If they differ, the entries on that account
+  that are no loan and no payment are listed below it. Double click one to see
+  where it came from. A loan that was entered twice shows up here, and so does a
+  payment that was entered on the bank statement only.</p>
+  </section>
 
 </page>

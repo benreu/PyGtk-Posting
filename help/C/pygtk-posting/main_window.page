@@ -52,7 +52,8 @@
     <item><p><gui>Backup database</gui> appears when the last backup is older
     than the backup frequency in the settings. Double clicking it starts the
     backup.</p></item>
-    <item><p>A loan payment appears when a loan's next payment is due.</p></item>
+    <item><p>A loan payment appears when a loan's next payment is due. A loan
+    without a schedule has no reminder.</p></item>
     <item><p>Resources marked as to-do appear in the colour of their tag,
     until they are posted.</p></item>
   </list>

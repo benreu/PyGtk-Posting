@@ -15,15 +15,40 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib
-from dateutils import DateTimeCalendar
-from db import transactor
-from db_connection import DB
+from gi.repository import Gtk
+from dateutils import DateTimeCalendar, fiscal_check
+from db import loan_ledger, transactor
+from db_connection import DB, broadcaster
 from constants import ui_directory
 import gui_utils
 import user_manual
 
 UI_FILE = ui_directory + "/loans.ui"
+
+BOLD, NORMAL = 700, 400 # Pango weights
+
+# what it means to end a loan against an account of that type
+FINISH_HINTS = {
+	2: "Equity: the loan was forgiven, or paid with money that is not in these "
+		"books. It is not income.",
+	3: "An expense goes down by this much. Use it when some of what was paid as "
+		"interest was principal.",
+	4: "It counts as income on that day.",
+}
+
+def money (amount):
+	return '{:,.2f}'.format(amount)
+
+def fill_accounts (store, types, parent_number = None, parent = None):
+	"the accounts of these types as a tree, the accounts without a parent first"
+	cursor = DB.cursor()
+	cursor.execute("SELECT number::text, name FROM gl_accounts "
+					"WHERE type = ANY(%s) "
+						"AND parent_number IS NOT DISTINCT FROM %s "
+					"ORDER BY number", (list(types), parent_number))
+	for row in cursor.fetchall():
+		fill_accounts(store, types, row[0], store.append(parent, row))
+	cursor.close()
 
 class LoanGUI :
 	def __init__(self):
@@ -31,196 +56,290 @@ class LoanGUI :
 		self.builder = Gtk.Builder()
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
-
 		self.loan_store = self.builder.get_object('loan_store')
-
-		self.contact_store = self.builder.get_object('contact_store')
-		self.populate_contacts()
-		self.populate_accounts ()
-		self.populate_loans ()
+		self.check_store = self.builder.get_object('check_store')
+		self.selection = self.builder.get_object('loan_selection')
+		self.edit_window = None
 
 		self.calendar = DateTimeCalendar()
-		self.calendar.connect('day-selected', self.day_selected)
-		self.calendar.attach (self.builder.get_object('entry1'))
-		self.calendar.set_today()
-		
-		contact_completion = self.builder.get_object('contact_completion')
-		contact_completion.set_match_func(self.contact_match_func)
-		
-		amount_column = self.builder.get_object ('treeviewcolumn4')
-		amount_renderer = self.builder.get_object ('cellrenderertext5')
-		amount_column.set_cell_data_func(amount_renderer, self.amount_cell_func)
+		self.calendar.connect('day-selected', self.finish_changed)
+		self.calendar.attach (self.builder.get_object('finish_date_entry'))
+
+		self.handler_id = broadcaster.connect("loans_changed",
+												self.loans_changed)
+		self.populate_loans ()
 		
 		self.window = self.builder.get_object('window1')
 		user_manual.bind_f1(self.window, "loans")
+		user_manual.bind_f1(self.builder.get_object('finish_dialog'), "loans")
 		self.window.show_all()
 
 	def window_destroy (self, window):
-		pass
+		broadcaster.disconnect(self.handler_id)
 
-	def spinbutton_focus_in_event(self, spinbutton, event):
-		GLib.idle_add(spinbutton.select_region, 0, -1)
+	def loans_changed (self, broadcaster, loan_id, is_remote):
+		self.populate_loans ()
 
-	def amount_cell_func (self, column, cellrenderer, model, iter1, data):
-		amount = "{:,.2f}".format(model[iter1][5])
-		cellrenderer.set_property("text", amount)
+	### the loans
 
-	def populate_contacts (self):
-		cursor = DB.cursor()
-		cursor.execute("SELECT id::text, name, ext_name FROM contacts "
-							"ORDER BY name")
-		for row in cursor.fetchall():
-			self.contact_store.append(row)
-		cursor.close()
-		DB.rollback()
-
-	def refresh_accounts_clicked (self, button):
-			self.populate_accounts()
-
-	def populate_accounts (self):
-		accounts_store = self.builder.get_object('liability_account_store')
-		accounts_store.clear()
-		cursor = DB.cursor()
-		cursor.execute("SELECT number::text, name "
-						"FROM gl_accounts WHERE type = 5 "
-						"AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			parent = accounts_store.append(None, row)
-			number = row[0]
-			self.populate_child_accounts(number, parent, accounts_store)
-		# where the money landed. A flat list, unlike the liability tree: these
-		# two flags are only ever set on accounts that are posted to, so there
-		# is no parent in here to pick by mistake
-		debit_store = self.builder.get_object('debit_account_store')
-		debit_store.clear()
-		cursor.execute("SELECT number::text, name FROM gl_accounts "
-						"WHERE bank_account = True OR cash_account = True "
-						"ORDER BY number")
-		for row in cursor.fetchall():
-			debit_store.append(row)
-		cursor.close()
-		DB.rollback()
-
-	def populate_child_accounts (self, number, parent, accounts_store):
-		cursor = DB.cursor()
-		cursor.execute("SELECT number::text, name FROM gl_accounts WHERE "
-							"parent_number = %s", (number,))
-		for row in cursor.fetchall():
-			p = accounts_store.append(parent, row)
-			number = row[0]
-			self.populate_child_accounts (number, p, accounts_store)
-		cursor.close()
+	def show_finished_toggled (self, checkbutton):
+		self.populate_loans ()
 
 	def populate_loans (self):
+		selected = self.selected_loan_id ()
+		finished = self.builder.get_object(
+								'show_finished_checkbutton').get_active()
+		self.builder.get_object('finished_column').set_visible(finished)
+		loans = loan_ledger.loans(finished)
+		days = self.formatted_days (loans)
 		self.loan_store.clear()
-		cursor = DB.cursor()
-		cursor.execute("SELECT "
-								"l.id, "
-								"c.name, "
-								"l.date_received::text, "
-								"format_date(l.date_received), "
-								"l.description, "
-								"l.amount, "
-								"l.period_amount, "
-								"l.period||'(s)' "
-							"FROM loans AS l "
-							"JOIN contacts AS c ON c.id = l.contact_id "
-							"WHERE finished = False")
-		for row in cursor.fetchall():
-			self.loan_store.append(row)
-		cursor.close()
+		for loan in loans:
+			due = None if loan.finished else loan.next_payment_date
+			rate = ''
+			if loan.interest_rate != None:
+				rate = '{:f}%'.format(loan.interest_rate.normalize())
+			iter_ = self.loan_store.append([loan.id,
+									loan.lender,
+									str(loan.date_received),
+									days[loan.date_received],
+									loan.description,
+									loan.amount,
+									money(loan.amount),
+									loan.owed,
+									money(loan.owed),
+									rate,
+									str(due or ''),
+									days.get(due, ''),
+									loan.estimates,
+									str(loan.estimates or ''),
+									loan.finished])
+			if loan.id == selected:
+				self.selection.select_iter(iter_)
+		self.populate_checks ()
 		DB.rollback()
+		self.loan_selection_changed (self.selection)
 
-	def description_edited (self, cellrenderertext, path, text):
-		row_id = self.loan_store[path][0]
+	def formatted_days (self, loans):
+		"{date: the way Settings has it shown}"
+		days = [loan.date_received for loan in loans]
+		days += [loan.next_payment_date for loan in loans
+					if loan.next_payment_date != None]
 		cursor = DB.cursor()
-		cursor.execute("UPDATE loans SET description = %s WHERE id = %s",
-							(text, row_id))
+		cursor.execute("SELECT DISTINCT day, format_date(day) "
+						"FROM unnest(%s::date[]) AS day", (days,))
+		formatted = dict(cursor.fetchall())
 		cursor.close()
-		DB.commit()
-		self.loan_store[path][4] = text
+		return formatted
 
-	def contact_combo_changed (self, combobox):
-		contact_id = combobox.get_active_id()
-		if contact_id != None:
-			self.contact_id = contact_id
-			self.contact_selected ()
-			
-	def contact_match_selected (self, completion, model, iter):
-		self.contact_id = model[iter][0]
-		self.contact_selected()
+	def selected_loan_id (self):
+		model, iter_ = self.selection.get_selected()
+		return None if iter_ == None else model[iter_][0]
 
-	def contact_selected (self):
-		self.builder.get_object('entry2').set_sensitive(True)
+	def loan_selection_changed (self, selection):
+		model, iter_ = selection.get_selected()
+		chosen = iter_ != None
+		finished = chosen and model[iter_][14]
+		for name in ('edit_button', 'history_button', 'finish_button',
+						'delete_button'):
+			self.builder.get_object(name).set_sensitive(chosen)
+		self.builder.get_object('pay_button').set_sensitive(
+													chosen and not finished)
+		self.builder.get_object('finish_button').set_label(
+										'Reopen' if finished else 'Finish')
 
-	def contact_match_func(self, completion, key, iter_):
-		split_search_text = key.split()
-		for text in split_search_text:
-			if text not in self.contact_store[iter_][1].lower():
-				return False
-		return True
+	### the check against the ledger
 
-	def day_selected (self, calendar):
-		self.date = calendar.get_date()
+	def populate_checks (self):
+		'''the accounts loans are owed on. Where the ledger has something else
+		than the loans, what was posted there without being part of a loan is
+		listed below it'''
+		self.check_store.clear()
+		wrong = False
+		for check in loan_ledger.account_checks():
+			difference = check.ledger - check.owed
+			parent = self.check_store.append(None, [check.name,
+										money(check.owed), money(check.ledger),
+										money(difference),
+										BOLD if difference else NORMAL, 0])
+			if difference:
+				wrong = True
+				entries = loan_ledger.loose_entries(check.number)
+				days = [entry[2] for entry in entries]
+				cursor = DB.cursor()
+				cursor.execute("SELECT day, format_date(day) "
+								"FROM unnest(%s::date[]) AS day", (days,))
+				days = dict(cursor.fetchall())
+				cursor.close()
+				for id_, _, day, description, amount in entries:
+					text = days[day]
+					if description:
+						text += '   ' + description
+					self.check_store.append(parent, [text, '', money(amount), '',
+												NORMAL, id_])
+		if wrong:
+			message = ("The ledger has something else on a loan account than the "
+						"loans do. What is listed below that account was posted "
+						"to it without being a loan or a payment on one.")
+		else:
+			message = "The loans and the ledger agree."
+		self.builder.get_object('check_label').set_label(message)
+		self.builder.get_object('check_treeview').expand_all()
 
-	def description_entry_changed (self, entry):
-		self.description = entry.get_text()
-		self.builder.get_object('spinbutton1').set_sensitive(True)
-		
-	def amount_value_changed (self, spinbutton):
-		self.amount = spinbutton.get_text()
-		self.builder.get_object('comboboxtext1').set_sensitive(True)
+	def check_row_activated (self, treeview, path, column):
+		entry_id = self.check_store[path][5]
+		if entry_id != 0:
+			from reports import gl_entry_lookup
+			gl_entry_lookup.GlEntryLookupGUI([entry_id])
 
-	def payment_period_combo_changed (self, combobox):
-		self.payment_period = combobox.get_active_id()
-		self.builder.get_object('combobox2').set_sensitive(True)
+	### what can be done with one
 
-	def liability_combo_changed (self, combobox):
-		account = combobox.get_active_id ()
-		if account != None:
-			self.account = account
-			self.builder.get_object('debit_account_combo').set_sensitive(True)
+	def open_loan (self, loan_id = None):
+		import loan_edit
+		self.edit_window = loan_edit.LoanEditGUI(loan_id, self.window,
+													self.populate_loans)
 
-	def debit_account_combo_changed (self, combobox):
-		account = combobox.get_active_id ()
-		if account != None:
-			self.debit_account = account
-			self.builder.get_object('button1').set_sensitive(True)
+	def new_clicked (self, button):
+		self.open_loan ()
 
-	def save_clicked (self, button):
-		if self.date == None:
-			gui_utils.show_error(self.window, self.calendar.why_not ())
+	def edit_clicked (self, button):
+		self.open_loan (self.selected_loan_id())
+
+	def loan_row_activated (self, treeview, path, column):
+		self.open_loan (self.loan_store[path][0])
+
+	def pay_clicked (self, button):
+		import loan_payment
+		loan_payment.LoanPaymentGUI(self.selected_loan_id())
+
+	def history_clicked (self, button):
+		from reports import loan_payments
+		loan_payments.LoanPaymentsGUI(self.selected_loan_id())
+
+	def finish_clicked (self, button):
+		loan = loan_ledger.loan(self.selected_loan_id())
+		DB.rollback()
+		if loan.finished or loan.owed <= 0:
+			self.set_finished (loan.id, not loan.finished)
 			return
-		gl_entries_id = transactor.create_loan(self.date, self.amount, 
-												self.account, 
-												self.debit_account)
-		period_amount = self.builder.get_object('period_amount_spin').get_text()
+		if loan.liability_account == None:
+			gui_utils.show_error(self.window, "Edit this loan first and choose "
+									"the account it is owed on.")
+			return
+		self.finish_loan (loan)
+
+	def set_finished (self, loan_id, finished):
 		cursor = DB.cursor()
-		cursor.execute("INSERT INTO loans "
-								"(description, "
-								"contact_id, "
-								"date_received, "
-								"amount, "
-								"period, "
-								"period_amount, "
-								"last_payment_date, "
-								"liability_account, "
-								"gl_entries_id) "
-							"VALUES (%s, %s, %s, %s, %s, %s, now(), %s, %s) ",
-							(self.description,
-							self.contact_id,
-							self.date,
-							self.amount,
-							self.payment_period,
-							period_amount,
-							self.account,
-							gl_entries_id))
+		cursor.execute("UPDATE loans SET finished = %s WHERE id = %s",
+						(finished, loan_id))
 		cursor.close()
 		DB.commit()
 		self.populate_loans ()
-		button.set_sensitive(False)
-		self.window.destroy()
 
-	
-		
-		
+	def finish_loan (self, loan):
+		"asks what became of the part that is still owed"
+		self.builder.get_object('finish_label').set_label(
+					"$%s is still owed on %s. To finish it, choose the account "
+					"that takes the rest." % (money(loan.owed),
+												loan.description))
+		store = self.builder.get_object('finish_account_store')
+		store.clear()
+		fill_accounts(store, FINISH_HINTS)
+		DB.rollback()
+		self.calendar.set_today()
+		self.finish_changed ()
+		dialog = self.builder.get_object('finish_dialog')
+		result = dialog.run()
+		self.calendar.accept_typed() # Enter does not leave the entry
+		dialog.hide()
+		if result != Gtk.ResponseType.ACCEPT or self.calendar.get_date() == None:
+			return
+		combo = self.builder.get_object('finish_account_combo')
+		transactor.write_off_loan(loan.id, self.calendar.get_date(),
+									combo.get_active_id())
+		DB.commit()
+		self.populate_loans ()
+
+	def finish_account_changed (self, combo):
+		self.finish_changed ()
+
+	def finish_changed (self, calendar = None):
+		"the account has to be one that is posted to, and the day one to post on"
+		combo = self.builder.get_object('finish_account_combo')
+		iter_ = combo.get_active_iter()
+		hint, ready = '', False
+		if self.calendar.get_date() == None:
+			hint = self.calendar.why_not()
+		elif iter_ != None and combo.get_model().iter_has_child(iter_):
+			hint = 'Choose one of the accounts below this one.'
+		elif iter_ != None:
+			cursor = DB.cursor()
+			cursor.execute("SELECT type FROM gl_accounts WHERE number = %s",
+							(combo.get_active_id(),))
+			hint = FINISH_HINTS[cursor.fetchone()[0]]
+			cursor.close()
+			DB.rollback()
+			ready = True
+		self.builder.get_object('finish_hint_label').set_label(hint)
+		self.builder.get_object('finish_post_button').set_sensitive(ready)
+
+	def delete_clicked (self, button):
+		loan = loan_ledger.loan(self.selected_loan_id())
+		refused = self.why_not_deleted (loan)
+		DB.rollback()
+		if refused:
+			gui_utils.show_error(self.window, refused)
+			return
+		cursor = DB.cursor()
+		cursor.execute("SELECT ge.debit_account IS NOT NULL, "
+							"(SELECT string_agg(l.description, ', ') "
+								"FROM loan_payments AS lp "
+								"JOIN loans AS l ON l.id = lp.loan_id "
+								"WHERE lp.gl_entries_principal_id = ge.id) "
+						"FROM gl_entries AS ge WHERE ge.id = %s",
+						(loan.gl_entries_id,))
+		posted_here, paid_off = cursor.fetchone()
+		cursor.close()
+		DB.rollback()
+		if posted_here:
+			text = "The $%s is taken out of the ledger as well." % money(
+																loan.amount)
+			if paid_off:
+				text += " It paid on %s, which is owed again." % paid_off
+		else:
+			text = "The deposit of $%s stays in the ledger." % money(loan.amount)
+		if self.confirm ("Delete %s?\n\n%s" % (loan.description, text)):
+			transactor.delete_loan(loan.id)
+			DB.commit()
+			self.populate_loans ()
+
+	def why_not_deleted (self, loan):
+		"deleting is for a loan that was entered by mistake, not for one paid off"
+		if loan_ledger.payments(loan.id) != []:
+			return ("There are payments on %s. Finish it instead."
+					% loan.description)
+		cursor = DB.cursor()
+		cursor.execute("SELECT loan_entry.date_inserted, "
+							"bool_or(ge.reconciled) "
+						"FROM gl_entries AS loan_entry "
+						"JOIN gl_entries AS ge ON ge.gl_transaction_id = "
+							"loan_entry.gl_transaction_id "
+						"WHERE loan_entry.id = %s GROUP BY loan_entry.id",
+						(loan.gl_entries_id,))
+		day, reconciled = cursor.fetchone()
+		cursor.close()
+		problem, _ = fiscal_check(day)
+		if problem:
+			return problem
+		if reconciled:
+			return ("The money of %s is reconciled with the bank, so it stays in "
+					"the books." % loan.description)
+		return ''
+
+	def confirm (self, text):
+		dialog = Gtk.MessageDialog(transient_for = self.window, modal = True,
+									message_type = Gtk.MessageType.QUESTION,
+									buttons = Gtk.ButtonsType.OK_CANCEL,
+									text = text)
+		result = dialog.run()
+		dialog.destroy()
+		return result == Gtk.ResponseType.OK

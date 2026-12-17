@@ -24,7 +24,7 @@ import admin_utils
 UI_FILE = ui_directory + "/reports/loan_payments.ui"
 
 class LoanPaymentsGUI(Gtk.Builder):
-	def __init__(self):
+	def __init__(self, loan_id = None):
 
 		Gtk.Builder.__init__(self)
 		self.add_from_file(UI_FILE)
@@ -53,6 +53,8 @@ class LoanPaymentsGUI(Gtk.Builder):
 		self.window = self.get_object('window1')
 		user_manual.bind_f1(self.window, "loan_payments")
 		self.window.show_all()
+		if loan_id != None:
+			self.get_object('loan_combo').set_active_id(str(loan_id))
 
 	def destroy (self, widget):
 		for handler in self.handler_ids:

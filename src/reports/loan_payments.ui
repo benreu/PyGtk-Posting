@@ -89,7 +89,7 @@
               </packing>
             </child>
             <child>
-              <object class="GtkComboBox">
+              <object class="GtkComboBox" id="loan_combo">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="model">loan_store</property>
