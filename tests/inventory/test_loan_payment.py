@@ -3,18 +3,13 @@ from datetime import date
 from decimal import Decimal
 from unittest import mock
 import os, sys
-# the harness is a directory up, beside the other test folders; its
-# own directory is here as well, for the fixtures a folder shares
-sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)),
-				os.path.join(os.path.dirname(os.path.abspath(__file__)),
-								'..')]
-
-from harness import DBTestCase
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from loan_fixtures import LoanTestCase, START
 from gi.repository import Gtk
 
 DAY = date(2026, 6, 15)
 
-class LoanPaymentTest(DBTestCase):
+class LoanPaymentTest(LoanTestCase):
 	'''Accounting > Loan payment's Print button posted the check payment and
 	printed nothing, and wrote the amount in words from a float total, so
 	1.15 + 2.30 came out as 44 cents. Every payment, check or not, gave its
@@ -23,65 +18,31 @@ class LoanPaymentTest(DBTestCase):
 		super().setUp()
 		import loan_payment
 		self.loan_payment = loan_payment
-		# no checks_payable_to: the check falls back to the contact's name
-		self.lender_id = self.one("INSERT INTO contacts (name, "
-										"markup_percent_id, terms_and_discounts_id) "
-									"SELECT 'Test lender', "
-									"(SELECT id FROM customer_markup_percent "
-										"ORDER BY id LIMIT 1), "
-									"(SELECT id FROM terms_and_discounts "
-										"ORDER BY id LIMIT 1) "
-									"RETURNING id")
-		# top level accounts with no children, so the window takes them
-		self.bank = self.new_account('Loan test bank', 1, bank_account = True)
-		self.cash = self.new_account('Loan test cash', 1, cash_account = True)
-		self.liability = self.new_account('Loan test liability', 5)
-		self.interest = self.new_account('Loan test interest', 3)
-		transaction_id = self.one("INSERT INTO gl_transactions (date_inserted) "
-									"VALUES (%s) RETURNING id", (DAY,))
-		entry_id = self.one("INSERT INTO gl_entries (date_inserted, amount, "
-								"debit_account, credit_account, gl_transaction_id) "
-							"VALUES (%s, 1000, %s, %s, %s) RETURNING id",
-							(DAY, self.bank, self.liability, transaction_id))
-		self.loan_id = self.one("INSERT INTO loans (description, contact_id, "
-									"date_received, amount, period, gl_entries_id, "
-									"last_payment_date) "
-								"VALUES ('Test tractor loan', %s, %s, 1000, "
-									"'month', %s, %s) RETURNING id",
-								(self.lender_id, DAY, entry_id, DAY))
-		self.DB.commit()
+		self.loan_id = self.new_loan()
 
-	def new_account(self, name, type_, bank_account = False,
-						cash_account = False):
-		number = self.one("SELECT COALESCE(MAX(number), %s) + 1 "
-							"FROM gl_accounts WHERE number BETWEEN %s AND %s",
-							(type_ * 1000, type_ * 1000, type_ * 1000 + 999))
-		return self.one("INSERT INTO gl_accounts (name, type, number, "
-							"bank_account, cash_account) "
-						"VALUES (%s, %s, %s, %s, %s) RETURNING number",
-						(name, type_, number, bank_account, cash_account))
+	def open(self, loan_id = None, day = DAY):
+		gui = self.loan_payment.LoanPaymentGUI(loan_id or self.loan_id)
+		self.addCleanup(gui.window.destroy)
+		if day != None:
+			gui.calendar.set_date(day)
+		return gui
 
 	def window(self):
 		'''the window opened on the test loan with everything filled in, ready
 		to pay 1.15 principal and 2.30 interest by check'''
-		gui = self.loan_payment.LoanPaymentGUI(self.loan_id)
-		gui.date = DAY
-		self.select_account(gui, 'treeview-selection2', self.liability)
-		self.select_account(gui, 'treeview-selection3', self.interest)
+		gui = self.open()
 		gui.builder.get_object('spinbutton1').set_value(1.15)
 		gui.builder.get_object('spinbutton2').set_value(2.30)
 		gui.builder.get_object('combobox4').set_active_id(str(self.bank))
 		gui.builder.get_object('entry7').set_text('5150')
 		return gui
 
-	def select_account(self, gui, selection_id, number):
-		selection = gui.builder.get_object(selection_id)
-		model = selection.get_tree_view().get_model()
-		for row in model:
-			if row[0] == number:
-				selection.select_iter(row.iter)
-				return
-		self.fail('account %s is not in the window' % number)
+	def amounts(self, gui):
+		return tuple(str(gui.amount(name)) for name in
+						('total_spinbutton', 'spinbutton2', 'spinbutton1'))
+
+	def type(self, gui, name, amount):
+		gui.builder.get_object(name).set_value(float(amount))
 
 	def convert(self, odt):
 		return odt.replace('.odt', '.pdf')
@@ -204,6 +165,157 @@ class LoanPaymentTest(DBTestCase):
 							"WHERE lp.loan_id = %s", (self.loan_id,))
 		self.assertEqual([row[0] for row in self.cursor.fetchall()],
 						[self.lender_id] * 4)
+
+	### the amounts
+
+	def test_the_loan_fills_in_what_it_knows(self):
+		loan_id = self.new_loan('36500.00', rate = '10.000', payment = '450.00')
+		gui = self.open(loan_id, date(2026, 1, 21))
+		self.assertEqual(self.amounts(gui), ('450.00', '200.00', '250.00'))
+		combo = gui.builder.get_object('interest_account_combo')
+		self.assertEqual(combo.get_active_id(), str(self.interest))
+		self.assertTrue(gui.builder.get_object(
+								'estimated_checkbutton').get_active())
+		gui.calendar.set_date(date(2026, 1, 11))
+		self.assertEqual(self.amounts(gui), ('450.00', '100.00', '350.00'))
+		gui.builder.get_object('combobox1').set_active_id(str(self.loan_id))
+		self.assertEqual(self.amounts(gui), ('0.00', '0.00', '0.00'))
+		self.assertFalse(gui.builder.get_object(
+								'estimated_checkbutton').get_active())
+
+	def test_the_parts_add_up_to_the_payment(self):
+		gui = self.open()
+		self.type(gui, 'total_spinbutton', '215')
+		self.assertEqual(self.amounts(gui), ('215.00', '0.00', '215.00'))
+		self.type(gui, 'spinbutton2', '45')
+		self.assertEqual(self.amounts(gui), ('215.00', '45.00', '170.00'))
+		self.type(gui, 'spinbutton1', '200')
+		self.assertEqual(self.amounts(gui), ('215.00', '15.00', '200.00'))
+		self.type(gui, 'spinbutton1', '300')
+		self.assertEqual(self.amounts(gui), ('315.00', '15.00', '300.00'))
+		self.type(gui, 'total_spinbutton', '0')
+		self.assertEqual(self.amounts(gui), ('0.00', '0.00', '0.00'))
+
+	def test_the_payment_is_the_sum_when_only_the_parts_are_typed(self):
+		gui = self.open()
+		self.type(gui, 'spinbutton2', '50')
+		self.assertEqual(self.amounts(gui), ('50.00', '50.00', '0.00'))
+		self.type(gui, 'spinbutton1', '400')
+		self.assertEqual(self.amounts(gui), ('450.00', '50.00', '400.00'))
+		gui.calendar.set_date(date(2026, 7, 1))
+		self.assertEqual(self.amounts(gui), ('450.00', '50.00', '400.00'),
+							'typed interest was worked out again')
+
+	def test_the_last_payment_is_what_is_left(self):
+		loan_id = self.new_loan('100.00', rate = '36.500', payment = '450.00')
+		gui = self.open(loan_id, date(2026, 1, 11))
+		self.assertEqual(self.amounts(gui), ('101.00', '1.00', '100.00'))
+		gui.calendar.set_date(date(2026, 1, 21))
+		self.assertEqual(self.amounts(gui), ('102.00', '2.00', '100.00'))
+
+	def test_paying_all_of_it_finishes_the_loan(self):
+		loan_id = self.new_loan('365.00', rate = '10.000', due = START)
+		gui = self.open(loan_id, date(2026, 1, 11))
+		gui.pay_all_clicked(None)
+		self.assertEqual(self.amounts(gui), ('366.00', '1.00', '365.00'))
+		gui.builder.get_object('combobox3').set_active_id(str(self.cash))
+		self.assertTrue(gui.builder.get_object('button5').get_sensitive())
+		with mock.patch('gui_utils.message') as message, \
+				mock.patch.object(gui.window, 'destroy'):
+			gui.cash_payment_clicked(None)
+		self.assertIn('is paid off', message.call_args[0][2])
+		loan = self.loan_ledger.loan(loan_id)
+		self.assertEqual((loan.owed, loan.finished), (0, True))
+		self.assertEqual(self.balance(self.cash), Decimal('-366.00'))
+		self.assertEqual(self.balance(self.interest), Decimal('1.00'))
+		self.assert_the_ledger_agrees()
+		self.assert_the_books_balance()
+
+	def test_what_can_not_be_paid(self):
+		gui = self.open(day = None)
+		gui.builder.get_object('combobox3').set_active_id(str(self.cash))
+		pay = gui.builder.get_object('button5')
+		def refused(message):
+			self.assertIn(message, pay.get_label())
+			self.assertFalse(pay.get_sensitive())
+		refused('date')
+		gui.calendar.set_date(DAY)
+		refused('The payment is $0.00')
+		self.type(gui, 'total_spinbutton', '1000.01')
+		refused('Only $1,000.00 is owed')
+		self.type(gui, 'spinbutton2', '0.01')
+		self.assertTrue(pay.get_sensitive())
+		gui.builder.get_object('interest_account_combo').set_active(-1)
+		refused('No interest account selected')
+		self.cursor.execute("UPDATE loans SET date_received = %s WHERE id = %s",
+							(date(2026, 6, 16), self.loan_id))
+		self.DB.commit()
+		refused_gui = self.open()
+		self.assertEqual(refused_gui.why_not(),
+							'The loan started after this date')
+		self.cursor.execute("UPDATE loans SET liability_account = NULL "
+							"WHERE id = %s", (self.loan_id,))
+		self.DB.commit()
+		self.assertIn('choose its account', self.open().why_not())
+
+	def test_the_posted_payment_keeps_that_it_is_an_estimate(self):
+		loan_id = self.new_loan('36500.00', rate = '10.000', payment = '450.00',
+								due = date(2026, 2, 1))
+		for estimate in (True, False):
+			gui = self.open(loan_id, date(2026, 1, 31))
+			gui.builder.get_object('estimated_checkbutton').set_active(estimate)
+			gui.builder.get_object('combobox3').set_active_id(str(self.cash))
+			with mock.patch.object(gui.window, 'destroy'):
+				gui.cash_payment_clicked(None)
+		self.assertEqual([p.estimated for p in
+							self.loan_ledger.payments(loan_id)], [True, False])
+		self.assertEqual(self.loan_ledger.loan(loan_id).next_payment_date,
+							date(2026, 3, 1))
+
+	def test_a_loan_without_interest_has_no_line_for_it(self):
+		gui = self.open()
+		self.type(gui, 'total_spinbutton', '25')
+		gui.builder.get_object('combobox3').set_active_id(str(self.cash))
+		with mock.patch.object(gui.window, 'destroy'):
+			gui.cash_payment_clicked(None)
+		self.assertIsNone(self.one("SELECT gl_entries_interest_id "
+									"FROM loan_payments WHERE loan_id = %s",
+									(self.loan_id,)))
+		self.assertEqual(self.balance(self.liability), Decimal('-975.00'))
+
+	def test_the_first_interest_account_is_remembered(self):
+		self.cursor.execute("UPDATE loans SET interest_account = NULL "
+							"WHERE id = %s", (self.loan_id,))
+		self.DB.commit()
+		gui = self.window()
+		combo = gui.builder.get_object('interest_account_combo')
+		self.assertIsNone(combo.get_active_id())
+		gui.select_interest_account(self.interest)
+		self.click(gui, 'post_check_without_printing_clicked')
+		self.assertEqual(self.loan_ledger.loan(self.loan_id).interest_account,
+							self.interest)
+
+
+class ReminderTest (LoanTestCase):
+
+	def reminders (self):
+		import main_window
+		store = Gtk.ListStore(str, int, object, object)
+		window = mock.Mock()
+		window.builder.get_object.return_value = store
+		main_window.MainGUI.refresh_loan_reminders(window)
+		return [row[1] for row in store]
+
+	def test_only_what_is_due (self):
+		due = self.new_loan(due = date(2026, 2, 1))
+		later = self.new_loan(due = date(2099, 2, 1))
+		no_schedule = self.new_loan(period = None)
+		paid = self.new_loan(due = date(2026, 2, 1))
+		self.pay(paid, '1000.00', '0.00', date(2026, 2, 1))
+		found = self.reminders()
+		self.assertIn(due, found)
+		for loan_id in (later, no_schedule, paid):
+			self.assertNotIn(loan_id, found)
 
 
 if __name__ == '__main__':

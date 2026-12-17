@@ -15,13 +15,15 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
+from decimal import Decimal
 from gi.repository import Gtk, Gdk, GLib, GObject
 import printing
 from check_writing import get_written_check_amount_text, get_check_number
 from dateutils import DateTimeCalendar
-from db import transactor
+from db import loan_ledger, transactor
 from db_connection import DB
 from constants import ui_directory, template_dir
+import gui_utils
 import open_file
 import user_manual
 
@@ -31,6 +33,12 @@ class Item(object):#this is used by py3o library see their example for more info
 	pass
 
 class LoanPaymentGUI:
+	'''One payment on one loan. The loan says which account it is owed on, so
+	only the amounts are asked for, and the account of the interest.
+
+	What is typed first leads. With a payment, the interest and the principal
+	always add up to it. With only those two, the payment is what they add up
+	to.'''
 	def __init__(self, loan_id = None):
 
 		self.builder = Gtk.Builder()
@@ -42,9 +50,15 @@ class LoanPaymentGUI:
 		self.calendar.attach (self.builder.get_object('entry1'))
 		self.date = None
 		self.loan_id = None
+		self.loan = None
+		self.total = Decimal('0.00')
+		# what the payment is: 'typed', the 'usual' one of the loan, 'all' that
+		# is owed, or '' when it is only the sum of the other two
+		self.payment_is = ''
+		self.interest_typed = False # so it is not worked out any more
+		self.filling = False # the amounts are being set from here
 		self.loan_store = self.builder.get_object('loan_store')
 		self.cash_store = self.builder.get_object('cash_store')
-		self.loan_account_store = self.builder.get_object('loan_account_store')
 		self.bank_store = self.builder.get_object('bank_store')
 		self.expense_store = self.builder.get_object('expense_store')
 		self.populate_stores()
@@ -78,23 +92,20 @@ class LoanPaymentGUI:
 							"WHERE cash_account = True")
 		for row in cursor.fetchall():
 			self.cash_store.append(row)
-		cursor.execute("SELECT number, name FROM gl_accounts "
-							"WHERE type = 3 AND parent_number IS NULL")
+		cursor.execute("SELECT number::text, name FROM gl_accounts "
+							"WHERE type = 3 AND parent_number IS NULL "
+							"ORDER BY number")
 		for row in cursor.fetchall():
 			parent_tree = self.expense_store.append(None, row)
 			self.get_child_accounts (self.expense_store, row[0], parent_tree)
-		cursor.execute("SELECT number, name FROM gl_accounts "
-							"WHERE type = 5 AND parent_number IS NULL")
-		for row in cursor.fetchall():
-			parent_tree = self.loan_account_store.append(None, row)
-			self.get_child_accounts (self.loan_account_store, row[0], parent_tree)
 		cursor.close()
 		DB.rollback()
 
 	def get_child_accounts (self, store, parent_number, parent_tree):
 		cursor = DB.cursor()
-		cursor.execute("SELECT number, name FROM gl_accounts "
-							"WHERE parent_number = %s", (parent_number,))
+		cursor.execute("SELECT number::text, name FROM gl_accounts "
+							"WHERE parent_number = %s ORDER BY number",
+							(parent_number,))
 		for row in cursor.fetchall():
 			parent = store.append(parent_tree, row)
 			self.get_child_accounts (store, row[0], parent)
@@ -102,14 +113,133 @@ class LoanPaymentGUI:
 
 	def loan_combo_changed (self, combo):
 		loan_id = combo.get_active_id()
-		iter_ = combo.get_active()
 		if loan_id != None:
-			iter_ = combo.get_active()
-			self.contact_id = self.loan_store[iter_][2]
 			self.loan_id = loan_id
-			contact_name = self.loan_store[iter_][3]
-			self.builder.get_object('label16').set_label(contact_name)
-			self.check_if_all_requirements_valid ()
+			self.loan = loan_ledger.loan(loan_id)
+			DB.rollback()
+			self.contact_id = self.loan.contact_id
+			self.builder.get_object('label16').set_label(self.loan.lender)
+			self.builder.get_object('owed_entry').set_text(
+										'{:,.2f}'.format(self.loan.owed))
+			self.builder.get_object('pay_all_button').set_sensitive(True)
+			self.select_interest_account (self.loan.interest_account)
+			self.builder.get_object('estimated_checkbutton').set_active(
+										self.loan.interest_rate != None)
+			usual = self.loan.payment_amount
+			self.interest_typed = False
+			self.payment_is = 'usual' if usual else ''
+			usual_text = ''
+			if usual:
+				usual_text = 'Usually ${:,.2f}'.format(usual)
+			self.builder.get_object('usual_payment_label').set_label(usual_text)
+			self.fill_amounts(Decimal('0.00'), Decimal('0.00'), Decimal('0.00'))
+			self.split_payment()
+
+	def select_interest_account (self, number):
+		combo = self.builder.get_object('interest_account_combo')
+		combo.set_active(-1)
+		def select (model, path, iter_):
+			if model[iter_][0] == str(number):
+				combo.set_active_iter(iter_)
+				return True
+		self.expense_store.foreach(select)
+
+	def interest_account_changed (self, combo):
+		self.check_if_all_requirements_valid ()
+
+	### the amounts
+
+	def amount (self, name):
+		return Decimal('%.2f' % self.builder.get_object(name).get_value())
+
+	def fill_amounts (self, total, interest, principal):
+		self.filling = True
+		self.builder.get_object('total_spinbutton').set_value(total)
+		self.builder.get_object('spinbutton2').set_value(interest)
+		self.builder.get_object('spinbutton1').set_value(principal)
+		self.filling = False
+		self.calculate_payment_total()
+
+	def suggested_interest (self):
+		if self.loan == None or self.date == None:
+			return Decimal('0.00')
+		suggested = loan_ledger.suggested_interest(self.loan_id, self.date)
+		DB.rollback()
+		return suggested or Decimal('0.00')
+
+	def split_payment (self):
+		"the payment into interest, as much as is due by then, and principal"
+		principal = self.amount('spinbutton1')
+		if self.interest_typed:
+			interest = self.amount('spinbutton2')
+		elif self.payment_is or principal != 0:
+			interest = self.suggested_interest()
+		else:
+			interest = Decimal('0.00') # nothing is being paid yet
+		if self.payment_is == '':
+			self.fill_amounts(principal + interest, interest, principal)
+			return
+		if self.payment_is == 'all':
+			total = self.loan.owed + interest
+		elif self.payment_is == 'usual': # or what is left, the last time
+			total = min(self.loan.payment_amount, self.loan.owed + interest)
+		else:
+			total = self.amount('total_spinbutton')
+		interest = min(interest, total)
+		self.fill_amounts(total, interest, total - interest)
+
+	def total_spinbutton_changed (self, spinbutton):
+		if self.filling:
+			return
+		if self.amount('total_spinbutton') == 0: # begin again
+			self.payment_is, self.interest_typed = '', False
+			self.builder.get_object('spinbutton1').set_value(0)
+		else:
+			self.payment_is = 'typed'
+		self.split_payment()
+
+	def interest_spinbutton_changed (self, spinbutton):
+		if self.filling:
+			return
+		self.interest_typed = True
+		if self.payment_is != 'all' and \
+				self.amount('spinbutton2') > self.amount('total_spinbutton'):
+			self.payment_is = ''
+		self.split_payment()
+
+	def principal_spinbutton_changed (self, spinbutton):
+		if self.filling:
+			return
+		total, principal = (self.amount('total_spinbutton'),
+							self.amount('spinbutton1'))
+		if self.payment_is and principal <= total:
+			self.payment_is, self.interest_typed = 'typed', True
+			self.fill_amounts(total, total - principal, principal)
+		else:
+			self.payment_is = ''
+			self.split_payment()
+
+	def pay_all_clicked (self, button):
+		self.payment_is = 'all'
+		self.split_payment()
+
+	def calculate_payment_total (self):
+		self.total = self.amount('total_spinbutton')
+		formatted_total = '{:,.2f}'.format(self.total)
+		money_text = get_written_check_amount_text (formatted_total)
+		self.builder.get_object('label15').set_label(money_text)
+		self.builder.get_object('entry4').set_text(formatted_total)
+		self.builder.get_object('entry5').set_text(formatted_total)
+		self.builder.get_object('entry6').set_text(formatted_total)
+		after = ''
+		if self.loan != None:
+			left = self.loan.owed - self.amount('spinbutton1')
+			after = 'Leaves ${:,.2f}'.format(left) if left >= 0 else \
+					'More than is owed'
+		self.builder.get_object('owed_after_label').set_label(after)
+		self.check_if_all_requirements_valid ()
+
+	### paying
 
 	def bank_combo_changed (self, combo):
 		bank_account = combo.get_active_id()
@@ -128,38 +258,10 @@ class LoanPaymentGUI:
 		transfer_button.set_sensitive(False)
 		cash_button.set_sensitive(False)
 		post_check_button.set_sensitive(False)
-		if self.loan_id == None:
-			self.set_button_message('No contact selected')
-			return # no contact selected
-		if self.date == None:
-			self.set_button_message(self.calendar.why_not ())
-			return # no date selected
-		interest_selection = self.builder.get_object('treeview-selection3')
-		model, path = interest_selection.get_selected_rows()
-		if path != []:
-			treeiter = model.get_iter(path)
-			if model.iter_has_child(treeiter) == True:
-				self.set_button_message('Interest parent account selected')
-				return # parent account selected
-		else:
-			self.set_button_message ('No interest account selected')
-			return # no account selected
-		principal_selection = self.builder.get_object('treeview-selection2')
-		model, path = principal_selection.get_selected_rows()
-		if path != []:
-			treeiter = model.get_iter(path)
-			if model.iter_has_child(treeiter) == True:
-				self.set_button_message('Principal parent account selected')
-				return # parent account selected
-		else:
-			self.set_button_message ('No principal account selected')
-			return # no account selected
-		principal = self.builder.get_object('spinbutton1').get_value()
-		interest = self.builder.get_object('spinbutton2').get_value()
-		self.total = principal + interest
-		if self.total == 0.00:
-			self.set_button_message ('Principal + interest is $0.00')
-			return # no account selected
+		message = self.why_not ()
+		if message != '':
+			self.set_button_message(message)
+			return
 		cash_account = self.builder.get_object('combobox3').get_active_id()
 		if cash_account != None:
 			self.builder.get_object('button5').set_label('Cash payment')
@@ -180,6 +282,29 @@ class LoanPaymentGUI:
 			self.builder.get_object('button3').set_label('No bank account selected')
 			self.builder.get_object('button4').set_label('No bank account selected')
 
+	def why_not (self):
+		"what is still missing before this can be paid, however it is paid"
+		if self.loan == None:
+			return 'No loan selected'
+		if self.loan.liability_account == None:
+			return 'Edit this loan in Loans and choose its account'
+		if self.date == None:
+			return self.calendar.why_not ()
+		if self.date < self.loan.date_received:
+			return 'The loan started after this date'
+		if self.total == 0:
+			return 'The payment is $0.00'
+		if self.amount('spinbutton1') > self.loan.owed:
+			return 'Only ${:,.2f} is owed'.format(self.loan.owed)
+		if self.amount('spinbutton2') != 0:
+			combo = self.builder.get_object('interest_account_combo')
+			iter_ = combo.get_active_iter()
+			if iter_ == None:
+				return 'No interest account selected'
+			if self.expense_store.iter_has_child(iter_):
+				return 'Interest parent account selected'
+		return ''
+
 	def set_button_message (self, message):
 		self.builder.get_object('button3').set_label(message)
 		self.builder.get_object('button4').set_label(message)
@@ -189,18 +314,14 @@ class LoanPaymentGUI:
 		self.principal_and_interest_payment ()
 		cash_account = self.builder.get_object('combobox3').get_active_id()
 		self.total_id = self.loan_payment.cash (cash_account)
-		self.update_loan_payment_ids ()
-		DB.commit()
-		self.window.destroy()
+		self.finish_payment ()
 
 	def transfer_payment_clicked (self, button):
 		self.principal_and_interest_payment ()
 		transaction_number = self.builder.get_object('entry3').get_text()
 		bank_account = self.builder.get_object('combobox4').get_active_id()
 		self.total_id = self.loan_payment.bank_transfer(bank_account, transaction_number)
-		self.update_loan_payment_ids ()
-		DB.commit()
-		self.window.destroy()
+		self.finish_payment ()
 
 	def print_check_clicked (self, button):
 		result = self.print_check ()
@@ -240,11 +361,9 @@ class LoanPaymentGUI:
 									('interest', 'spinbutton2')):
 			item = Item()
 			item.po_number = loan_description + ' ' + part
-			value = self.builder.get_object(spinbutton).get_value()
-			item.amount = '{:,.2f}'.format(value)
+			item.amount = '{:,.2f}'.format(self.amount(spinbutton))
 			item.date = self.date
 			items.append(item)
-		# format first: the float total can be a hair under the cents it shows
 		amount = '{:,.2f}'.format(self.total)
 		check = Item()
 		check.check_number = check_number
@@ -270,48 +389,41 @@ class LoanPaymentGUI:
 		active = self.builder.get_object('combobox1').get_active()
 		contact_name = self.loan_store[active][3]
 		self.total_id = self.loan_payment.bank_check (bank_account, check_number, contact_name)
-		self.update_loan_payment_ids ()
-		DB.commit()
-		self.window.destroy()
+		self.finish_payment ()
 
 	def principal_and_interest_payment (self):
 		self.loan_payment = transactor.LoanPayment(self.date,
 													self.total, self.contact_id)
-		#### interest
-		interest = self.builder.get_object('spinbutton2').get_value()
-		interest_selection = self.builder.get_object('treeview-selection3')
-		model, path = interest_selection.get_selected_rows()
-		interest_account = model[path][0]
-		self.interest_id = self.loan_payment.interest (interest_account, interest)
-		#### principal
-		principal = self.builder.get_object('spinbutton1').get_value()
-		principal_selection = self.builder.get_object('treeview-selection2')
-		model, path = principal_selection.get_selected_rows()
-		principal_account = model[path][0]
-		self.principal_id = self.loan_payment.principal (principal_account, principal)
+		interest = self.amount('spinbutton2')
+		self.interest_id = None
+		if interest != 0:
+			combo = self.builder.get_object('interest_account_combo')
+			self.interest_account = combo.get_active_id()
+			self.interest_id = self.loan_payment.interest (
+										self.interest_account, interest)
+		self.principal_id = self.loan_payment.principal (
+										self.loan.liability_account,
+										self.amount('spinbutton1'))
 
-	def update_loan_payment_ids (self):
-		cursor = DB.cursor()
-		cursor.execute("INSERT INTO loan_payments "
-								"(loan_id, "
-								"gl_entries_principal_id, "
-								"gl_entries_interest_id, "
-								"gl_entries_total_id, "
-								"contact_id "
-								") "
-							"VALUES (%s, %s, %s, %s, %s); "
-							"UPDATE loans SET last_payment_date = CURRENT_DATE "
-							"WHERE id = %s",
-							(self.loan_id,
-							self.principal_id,
-							self.interest_id,
-							self.total_id,
-							self.contact_id,
-							self.loan_id))
-		cursor.close()
-
-	def row_activate (self, treeview, path, treeviewcolumn):
-		self.check_if_all_requirements_valid ()
+	def finish_payment (self):
+		"the payment is posted, so the loan gets it, and the window is done"
+		estimated = self.builder.get_object('estimated_checkbutton')
+		finished = transactor.record_loan_payment(self.loan_id, self.date,
+								self.principal_id, self.interest_id,
+								self.total_id, self.contact_id,
+								estimated.get_active())
+		if self.interest_id != None and self.loan.interest_account == None:
+			cursor = DB.cursor()
+			cursor.execute("UPDATE loans SET interest_account = %s "
+							"WHERE id = %s", (self.interest_account, self.loan_id))
+			cursor.close()
+		DB.commit()
+		if finished:
+			gui_utils.message(self.window, Gtk.MessageType.INFO,
+								"%s is paid off. It is finished now, and there "
+								"will be no more reminders of it."
+								% self.loan.description)
+		self.window.destroy()
 
 	def cash_combo_changed (self, combo):
 		self.check_if_all_requirements_valid ()
@@ -319,30 +431,8 @@ class LoanPaymentGUI:
 	def transaction_number_changed (self, entry):
 		self.check_if_all_requirements_valid ()
 
-	def principal_spinbutton_changed (self, spinbutton):
-		self.calculate_payment_total()
-
-	def interest_spinbutton_changed (self, spinbutton):
-		self.calculate_payment_total()
-
-	def calculate_payment_total (self):
-		principal = self.builder.get_object('spinbutton1').get_value()
-		interest = self.builder.get_object('spinbutton2').get_value()
-		self.total = principal + interest
-		formatted_total = '{:,.2f}'.format(self.total)
-		money_text = get_written_check_amount_text (formatted_total)
-		self.builder.get_object('label15').set_label(money_text)
-		self.builder.get_object('entry4').set_text(formatted_total)
-		self.builder.get_object('entry5').set_text(formatted_total)
-		self.builder.get_object('entry6').set_text(formatted_total)
-		self.check_if_all_requirements_valid ()
-
 	def calendar_day_selected(self, calendar):
 		self.date = calendar.get_date()
+		if not self.interest_typed:
+			self.split_payment()
 		self.check_if_all_requirements_valid()
-
-
-
-
-
-

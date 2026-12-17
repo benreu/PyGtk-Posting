@@ -19,13 +19,25 @@
   double click a loan payment in the main window's to-do list.</p>
 
   <steps>
-    <item><p>Choose the <gui>Loan</gui> and the <gui>Date</gui>.</p></item>
-    <item><p>Type the <gui>Principal</gui> and choose the <gui>Loan
-    account</gui> it pays down.</p></item>
-    <item><p>Type the <gui>Interest</gui> and choose the <gui>Expense</gui>
-    account it is charged to.</p></item>
-    <item><p>Pay the total, as below.</p></item>
+    <item><p>Choose the <gui>Loan</gui> and the <gui>Date</gui>.
+    <gui>Owed</gui> shows what is left of the loan.</p></item>
+    <item><p>Type the <gui>Payment</gui>. The loan's usual payment is filled in
+    when it has one. <gui>Pay all of it</gui> fills in what is owed and the
+    interest until that day.</p></item>
+    <item><p>Check the <gui>Interest</gui> and the account it is an expense on.
+    When the loan has an interest rate, the interest for the days since the last
+    payment is filled in. The rest of the payment is <gui>Principal</gui>. Change
+    either one and the other follows.</p></item>
+    <item><p>Pay it, as below.</p></item>
   </steps>
+
+  <note><p>If you don't type a payment, it becomes the sum of the interest and
+  principal you type.</p></note>
+
+  <p>Some lenders only tell you the interest on a statement, months later. Leave
+  <gui>The interest is an estimate until the lender's statement</gui> checked
+  for those, and correct the payment in <link xref="loan_payments"/> when the
+  statement comes.</p>
 
   <list>
     <item><p><gui>Pay with cash</gui>: choose the account it is paid
@@ -39,6 +51,11 @@
     check written by hand.</p></item>
   </list>
 
-  <p>The loan's next payment reminder moves on from today.</p>
+  <p>You can't pay more principal than is owed, or pay before the loan
+  started. The payment that clears the loan also finishes it.</p>
+
+  <p>The main window reminds you again when the next payment is due. A payment a
+  few days early counts as the one that was due. One that comes earlier than that
+  counts as extra, and the reminder stays where it was.</p>
 
 </page>

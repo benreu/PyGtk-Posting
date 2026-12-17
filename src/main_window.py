@@ -577,12 +577,10 @@ class MainGUI :
 		c.execute("SELECT l.id, c.name || ' loan payment' "
 					"FROM loans AS l "
 					"JOIN contacts AS c ON l.contact_id = c.id "
-					"WHERE date_trunc"
-					"(l.period, l.last_payment_date) <= "
-					"date_trunc(l.period, "
-						"CURRENT_DATE - "
-							"(l.period_amount||' '||l.period)::interval "
-					") AND finished = False")
+					# a loan without a schedule has no next payment
+					"WHERE l.next_payment_date <= CURRENT_DATE "
+						"AND NOT l.finished "
+					"ORDER BY l.next_payment_date, c.name")
 		rows = c.fetchall()
 		c.close()
 		store = self.builder.get_object('to_do_store')
