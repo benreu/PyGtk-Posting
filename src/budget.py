@@ -94,36 +94,28 @@ class BudgetGUI:
 			start_date = row[1]
 			end_date = row[2]
 		for column, v in enumerate(budget_amounts):
-			c.execute("WITH budget_range AS "
-						"(SELECT date_trunc('month', gt.date_inserted) AS month, "
-							"SUM(COALESCE(gc.amount, 0.00) - "
-							"	COALESCE(gd.amount, 0.00)) AS running_total "
-						"FROM budget_amounts AS ba "
-						"JOIN budgets AS b ON ba.budget_id = b.id "
-						"JOIN fiscal_years AS fy ON b.fiscal_id = fy.id "
-						"LEFT JOIN gl_entries AS gd "
-							"ON ba.account = gd.debit_account "
-							"AND gd.date_inserted "
-							"BETWEEN fy.start_date AND fy.end_date "
-						"LEFT JOIN gl_entries AS gc "
-							"ON ba.account = gc.credit_account "
-							"AND gc.date_inserted "
-							"BETWEEN fy.start_date AND fy.end_date "
-						"JOIN gl_transactions AS gt "
-							"ON gt.id = gc.gl_transaction_id "
-							"OR gt.id = gd.gl_transaction_id "
-						"WHERE ba.id = %s "
-						"GROUP BY month"
-						") "
-						"SELECT to_char(series.day, 'Mon YYYY'), "
-							"SUM(COALESCE(SUM(br.running_total), 0.00) + %s) "
+			# an entry counts in the month of its own date; its transaction can
+			# have another one. The debits and credits are added up from one
+			# join, as two would pair every refund with every purchase
+			c.execute("SELECT to_char(series.day, 'Mon YYYY'), "
+							"SUM(%s - COALESCE(SUM("
+								"CASE WHEN ge.debit_account = ba.account "
+									"THEN ge.amount ELSE 0.00 END - "
+								"CASE WHEN ge.credit_account = ba.account "
+									"THEN ge.amount ELSE 0.00 END), 0.00)) "
 								"OVER (ORDER BY series.day) AS budget "
 						"FROM generate_series(%s, %s, '1 month'::interval) "
 							"AS series(day) "
-						"LEFT JOIN budget_range AS br "
-							"ON br.month = series.day "
-						"GROUP BY series.day", 
-							(v[0], v[1], start_date, end_date))
+						"JOIN budget_amounts AS ba ON ba.id = %s "
+						"LEFT JOIN gl_entries AS ge "
+							"ON ba.account IN "
+								"(ge.debit_account, ge.credit_account) "
+							"AND ge.date_inserted >= series.day "
+							"AND ge.date_inserted < "
+								"series.day + '1 month'::interval "
+							"AND ge.date_inserted <= %s "
+						"GROUP BY series.day ORDER BY series.day",
+							(v[1], start_date, end_date, v[0], end_date))
 			for row_index, row in enumerate (c.fetchall()):
 				store[row_index][column + 1] = str(row[1])
 		treeview.set_model(store)

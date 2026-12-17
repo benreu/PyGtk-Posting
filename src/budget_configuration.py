@@ -105,6 +105,12 @@ class BudgetConfigurationGUI:
 		store, path = selection.get_selected_rows()
 		if path == []:
 			return
+		cursor = DB.cursor()
+		cursor.execute("DELETE FROM budget_amounts WHERE id = %s",
+							(store[path][0],))
+		cursor.close()
+		DB.commit()
+		self.populate_budget_amounts()
 
 	def add_amount_clicked (self, button):
 		store = self.builder.get_object('amount_store')
@@ -171,11 +177,13 @@ class BudgetConfigurationGUI:
 		for row in cursor.fetchall():
 			store.append(row)
 		cursor.execute("SELECT "
-							"ROUND((SUM(ba.amount)/b.total)*100, 2)::varchar "
-							"FROM budget_amounts AS ba "
-							"JOIN budgets AS b ON b.id = ba.budget_id "
-							"WHERE budget_id = %s "
-							"GROUP BY ba.budget_id, b.total",
+							"ROUND((COALESCE(SUM(ba.amount), 0.00)/b.total)"
+								"*100, 2)::varchar "
+							"FROM budgets AS b "
+							"LEFT JOIN budget_amounts AS ba "
+								"ON ba.budget_id = b.id "
+							"WHERE b.id = %s "
+							"GROUP BY b.id, b.total",
 							(self.budget_id,))
 		for row in cursor.fetchall():
 			self.builder.get_object('total_percent_label').set_label(row[-1])
