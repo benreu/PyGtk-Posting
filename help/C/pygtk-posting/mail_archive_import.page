@@ -27,8 +27,9 @@
     starts in Thunderbird's own folder. A Thunderbird mail file has the name
     of its folder, such as <file>Inbox</file> or <file>Sent</file>, with no
     extension.</p></item>
-    <item><p><gui>Call it</gui> is the folder name stored with each message.
-    It starts as the file's name.</p></item>
+    <item><p><gui>Call it</gui> is the name the messages get in the
+    <gui>Folder</gui> column of the correspondence window. It starts as the
+    file's name.</p></item>
     <item><p>Check <gui>These are messages this company sent</gui> for a Sent
     folder, so they count as sent rather than received.</p></item>
     <item><p>Leave <gui>File each message under the contact it was with</gui>
@@ -49,8 +50,5 @@
   <p>Messages are matched to contacts by email address, the only thing an
   old message has to go on. An address belonging to more than one contact
   is filed under none of them, and deleted contacts are not matched.</p>
-
-  <note><p>The correspondence window does not show the name given in
-  <gui>Call it</gui> yet.</p></note>
 
 </page>

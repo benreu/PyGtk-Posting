@@ -500,7 +500,60 @@ class ContactHistoryTabTest (CorrespondenceTestCase):
 		self.assertEqual(window.call_args.args[0], self.customer_id)
 
 
+class FolderTest (CorrespondenceTestCase):
+	"which mailbox or archive a message came out of"
+
+	def shown (self, gui, title):
+		"what the list draws in the column with this heading, row by row"
+		treeview = gui.get_object('message_treeview')
+		column, = [column for column in treeview.get_columns()
+								if column.get_title() == title]
+		renderer, = column.get_cells()
+		model = treeview.get_model()
+		drawn = list()
+		for row in model:
+			column.cell_set_cell_data(model, row.iter, False, False)
+			drawn.append(renderer.get_property('text') or '')
+		return drawn
+
+	def test_the_name_an_archive_was_given_is_shown (self):
+		self.cursor.execute("UPDATE mail_messages SET folder = 'Old mail' "
+							"WHERE id = %s", (self.question,))
+		self.DB.commit()
+		self.assertEqual(self.shown(self.open(), 'Folder'),
+							['', 'Old mail', ''])
+
+	def test_the_list_can_be_sorted_by_it (self):
+		for message_id, folder in ((self.invoice_message, 'b'),
+							(self.question, 'c'), (self.other_message, 'a')):
+			self.cursor.execute("UPDATE mail_messages SET folder = %s "
+								"WHERE id = %s", (folder, message_id))
+		self.DB.commit()
+		gui = self.open()
+		gui.get_object('folder_column').clicked()
+		self.assertEqual(self.listed(gui), [self.other_message,
+									self.invoice_message, self.question])
+
+
 class WindowLayoutTest (CorrespondenceTestCase):
+
+	def setUp (self):
+		# a window that was never drawn has columns 0 wide. Left in the
+		# preferences, those hide the columns from whatever reads them next
+		CorrespondenceTestCase.setUp(self)
+		sqlite = correspondence_window.get_apsw_connection()
+		self.before = list(sqlite.cursor().execute(
+								"SELECT widget_id, value FROM correspondence"))
+		sqlite.close()
+		self.addCleanup(self.put_layout_back)
+
+	def put_layout_back (self):
+		sqlite = correspondence_window.get_apsw_connection()
+		c = sqlite.cursor()
+		c.execute("DELETE FROM correspondence")
+		c.executemany("INSERT INTO correspondence (widget_id, value) "
+						"VALUES (?, ?)", self.before)
+		sqlite.close()
 
 	def test_the_remembered_size_is_applied (self):
 		gui = self.open()
@@ -512,6 +565,20 @@ class WindowLayoutTest (CorrespondenceTestCase):
 		gui.save_window_layout_activated(None)
 		again = self.open()
 		self.assertEqual(again.get_object('paned').get_position(), 275)
+
+	def test_the_width_of_every_column_that_can_be_dragged_is_saved (self):
+		gui = self.open()
+		self.settle()
+		columns = [Gtk.Buildable.get_name(column) for column in
+						gui.get_object('message_treeview').get_columns()
+						if column.get_resizable()]
+		self.assertIn('folder_column', columns)
+		gui.save_window_layout_activated(None)
+		sqlite = correspondence_window.get_apsw_connection()
+		self.addCleanup(sqlite.close)
+		saved = [row[0] for row in sqlite.cursor().execute(
+								"SELECT widget_id FROM correspondence")]
+		self.assertLessEqual(set(columns), set(saved))
 
 
 if __name__ == '__main__':

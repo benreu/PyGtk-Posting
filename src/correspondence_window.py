@@ -144,7 +144,8 @@ class CorrespondenceGUI (Gtk.Builder):
 		self.get_object('paned').set_position(c.fetchone()[0])
 		c.execute("SELECT widget_id, value FROM correspondence WHERE "
 					"widget_id IN ('date_column', 'direction_column', "
-										"'contact_column', 'subject_column')")
+										"'contact_column', 'subject_column', "
+										"'folder_column')")
 		for widget_id, column_width in c.fetchall():
 			self.get_object(widget_id).set_fixed_width(column_width)
 		sqlite.close()
@@ -161,7 +162,8 @@ class CorrespondenceGUI (Gtk.Builder):
 					"VALUES ('paned_position', ?)",
 					(self.get_object('paned').get_position(),))
 		for widget_id in ('date_column', 'direction_column',
-							'contact_column', 'subject_column'):
+							'contact_column', 'subject_column',
+							'folder_column'):
 			c.execute("REPLACE INTO correspondence (widget_id, value) "
 						"VALUES (?, ?)",
 						(widget_id, self.get_object(widget_id).get_width()))

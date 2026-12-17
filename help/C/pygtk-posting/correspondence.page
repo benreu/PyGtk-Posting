@@ -55,7 +55,9 @@
   <p>The list updates itself when mail is sent or read from the server, on
   any computer. The <gui>Contact</gui> column shows the contacts a message is
   filed under, or the address it came from or went to when it is filed under
-  none. <gui>Attached</gui> says whether it had attachments.</p>
+  none. <gui>Attached</gui> says whether it had attachments. <gui>Folder</gui>
+  is the folder of the mail server a message is in, or the name its archive was
+  given when it was imported. Click the heading to sort by it.</p>
   <note><p>Mail read from the server is not filed under a contact, so it is
   listed only while no contact is chosen.</p></note>
   </section>
