@@ -61,7 +61,7 @@ class UnbalancedTransactionsTest(DBTestCase):
 		return self.one("INSERT INTO loans (description, contact_id, "
 						"date_received, amount, period, gl_entries_id, "
 						"last_payment_date) "
-						"VALUES ('test loan', %s, %s, 1.00, 'monthly', %s, %s) "
+						"VALUES ('test loan', %s, %s, 1.00, 'month', %s, %s) "
 						"RETURNING id",
 						(self.contact_id, DAY, entry_id, DAY))
 

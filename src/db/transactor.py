@@ -20,6 +20,8 @@ from datetime import datetime
 from decimal import Decimal
 import re
 from db_connection import DB
+from db import loan_ledger
+from gui_utils import UserError
 
 def create_draft_purchase_order (vendor_id):
 	'''always creates a new open purchase order for this vendor'''
@@ -1655,9 +1657,12 @@ def post_finance_charge(invoice_id):
 				(invoice_id, invoice_id))
 	c.close()
 
-def create_loan (date, amount, liability_account, debit_account):
+def create_loan (date, amount, liability_account, debit_account,
+					contact_id = None):
 	'''the money borrowed, as one two sided entry: the liability credited, and
-	the account the proceeds landed in debited. Both sides on the one row,
+	whatever the money went into debited. That is a bank account when it was
+	deposited. It is something owned, another loan or a card that it paid off, an
+	expense, or equity when it never got to the bank. Both sides on the one row,
 	because loans.gl_entries_id is a single reference to it.
 
 	The debit has to be written here or nowhere. A loan records only its
@@ -1671,17 +1676,131 @@ def create_loan (date, amount, liability_account, debit_account):
 	cursor = DB.cursor()
 	cursor.execute("WITH new_row AS "
 						"(INSERT INTO gl_transactions "
-						"(date_inserted) VALUES (%s) RETURNING id) "
+						"(date_inserted, contact_id) VALUES (%s, %s) "
+						"RETURNING id) "
 				"INSERT INTO gl_entries "
 				"(gl_transaction_id, credit_account, debit_account, "
 				"amount, date_inserted) "
 				"VALUES ((SELECT id FROM new_row), %s, %s, %s, %s) "
 				"RETURNING id", 
-				(date, liability_account, debit_account, amount, date))
+				(date, contact_id, liability_account, debit_account, amount,
+				date))
 	gl_entries_id = cursor.fetchone()[0]
 	cursor.close()
 	return gl_entries_id
 
+def record_loan_payment (loan_id, date, principal_id, interest_id, total_id,
+							contact_id, estimated = False):
+	'''makes entries that are posted already a payment on a loan, and moves the
+	loan on: the next payment it reminds of, and finished when nothing is owed
+	any more. Returns whether it is finished.
 
+	The loan is locked first, because two payments entered at the same time
+	would each be checked against what was owed before the other.'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT id FROM loans WHERE id = %s FOR UPDATE", (loan_id,))
+	cursor.execute("INSERT INTO loan_payments "
+						"(loan_id, gl_entries_principal_id, "
+						"gl_entries_interest_id, gl_entries_total_id, "
+						"contact_id, estimated) "
+					"VALUES (%s, %s, %s, %s, %s, %s)",
+					(loan_id, principal_id, interest_id, total_id, contact_id,
+					estimated))
+	loan = loan_ledger.loan(loan_id)
+	if loan.owed < 0:
+		raise UserError("Only $%s was still owed on %s, so nothing was "
+						"posted. Somebody else may have paid on it just now."
+						% ('{:,.2f}'.format(loan.owed +
+							entry_amount(principal_id)), loan.description))
+	due = loan_ledger.next_payment(loan.next_payment_date, loan.period_amount,
+									loan.period, date)
+	finished = loan.owed == 0
+	cursor.execute("UPDATE loans SET (last_payment_date, next_payment_date, "
+							"finished) = "
+						"(GREATEST(last_payment_date, %s), %s, "
+							"finished OR %s) "
+					"WHERE id = %s", (date, due, finished, loan_id))
+	cursor.close()
+	return finished
 
+def entry_amount (gl_entries_id):
+	cursor = DB.cursor()
+	cursor.execute("SELECT amount FROM gl_entries WHERE id = %s",
+					(gl_entries_id,))
+	amount = cursor.fetchone()[0]
+	cursor.close()
+	return amount
 
+def refinance_loan (gl_entries_id, loan_id, date):
+	'''the entry that borrowed on one loan is also what paid on another. It
+	credits the new loan's account and debits the old one's, so it is the
+	principal and the total of that payment at once, and has no interest'''
+	loan = loan_ledger.loan(loan_id)
+	return record_loan_payment(loan_id, date, gl_entries_id, None,
+								gl_entries_id, loan.contact_id)
+
+def write_off_loan (loan_id, date, account):
+	'''takes what is left of a loan off the books, against the account that says
+	why: equity when it was forgiven, interest when some of what was paid as
+	interest was principal. Returns the amount'''
+	loan = loan_ledger.loan(loan_id)
+	gl_entries_id = create_loan(date, loan.owed, account,
+									loan.liability_account, loan.contact_id)
+	record_loan_payment(loan_id, date, gl_entries_id, None, gl_entries_id,
+						loan.contact_id)
+	return loan.owed
+
+def correct_loan_interest (loan_id, interest, estimated = False):
+	'''changes how much of posted payments was interest, for {payment id:
+	interest}. The rest of each payment is principal, so the bank's line stays as
+	it is, reconciled or not. What is owed changes with it, and so can whether
+	the loan is paid. Raises UserError for what can not be'''
+	cursor = DB.cursor()
+	cursor.execute("SELECT interest_account FROM loans WHERE id = %s FOR UPDATE",
+					(loan_id,))
+	interest_account = cursor.fetchone()[0]
+	for payment_id, amount in interest.items():
+		cursor.execute("SELECT lp.gl_entries_principal_id, "
+								"lp.gl_entries_interest_id, "
+								"lp.gl_entries_total_id, total.amount, "
+								"total.gl_transaction_id, "
+								"principal.date_inserted "
+							"FROM loan_payments AS lp "
+							"JOIN gl_entries AS total "
+								"ON total.id = lp.gl_entries_total_id "
+							"JOIN gl_entries AS principal "
+								"ON principal.id = lp.gl_entries_principal_id "
+							"WHERE (lp.id, lp.loan_id) = (%s, %s)",
+							(payment_id, loan_id))
+		(principal_id, interest_id, total_id, total, transaction_id,
+			date) = cursor.fetchone()
+		if principal_id == total_id:
+			raise UserError("There was no interest in this payment.")
+		if not 0 <= amount <= total:
+			raise UserError("The interest has to be between $0.00 and the "
+							"payment of $%s." % '{:,.2f}'.format(total))
+		if interest_id != None:
+			cursor.execute("UPDATE gl_entries SET amount = %s WHERE id = %s",
+							(amount, interest_id))
+		elif amount != 0:
+			if interest_account == None:
+				raise UserError("This loan has no interest account. Choose one "
+								"in Loans first.")
+			cursor.execute("INSERT INTO gl_entries (debit_account, amount, "
+								"gl_transaction_id, date_inserted) "
+							"VALUES (%s, %s, %s, %s) RETURNING id",
+							(interest_account, amount, transaction_id, date))
+			interest_id = cursor.fetchone()[0]
+		cursor.execute("UPDATE gl_entries SET amount = %s WHERE id = %s",
+						(total - amount, principal_id))
+		cursor.execute("UPDATE loan_payments SET "
+							"(gl_entries_interest_id, estimated) = (%s, %s) "
+						"WHERE id = %s", (interest_id, estimated, payment_id))
+	loan = loan_ledger.loan(loan_id)
+	if loan.owed < 0:
+		raise UserError("That would be $%s more principal than was owed on %s."
+						% ('{:,.2f}'.format(abs(loan.owed)), loan.description))
+	cursor.execute("UPDATE loans SET finished = %s "
+					"WHERE id = %s AND finished <> %s",
+					(loan.owed == 0, loan_id, loan.owed == 0))
+	cursor.close()

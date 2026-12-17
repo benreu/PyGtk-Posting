@@ -47,7 +47,7 @@ class LoanPaymentTest(DBTestCase):
 									"date_received, amount, period, gl_entries_id, "
 									"last_payment_date) "
 								"VALUES ('Test tractor loan', %s, %s, 1000, "
-									"'monthly', %s, %s) RETURNING id",
+									"'month', %s, %s) RETURNING id",
 								(self.lender_id, DAY, entry_id, DAY))
 		self.DB.commit()
 

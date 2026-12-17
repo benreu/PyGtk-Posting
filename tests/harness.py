@@ -254,6 +254,13 @@ SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
 	('public', 'gl_entries', 'entered_at'))
 """
 
+# 0.7.50, what a loan is paid with and when. Every window about loans reads it
+LOAN_SCHEMA_PROBE = """
+SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+	(table_schema, table_name, column_name) =
+	('public', 'loan_payments', 'estimated'))
+"""
+
 _conn = None
 _schema_pending = True # until asked; a copy that is behind pays the DDL per test
 _settings_schema_pending = True
@@ -262,6 +269,7 @@ _payment_adjustment_schema_pending = True
 _job_type_schema_pending = True
 _scan_product_schema_pending = True
 _entered_at_schema_pending = True
+_loan_schema_pending = True
 try:
 	_conn = connect()
 	# asked here, before FakeDB opens the savepoint every test rolls back to, so
@@ -281,6 +289,8 @@ try:
 	_scan_product_schema_pending = _probe.fetchone()[0]
 	_probe.execute(ENTERED_AT_SCHEMA_PROBE)
 	_entered_at_schema_pending = _probe.fetchone()[0]
+	_probe.execute(LOAN_SCHEMA_PROBE)
+	_loan_schema_pending = _probe.fetchone()[0]
 	_probe.close()
 	_conn.rollback()
 	db_connection.DB = FakeDB(_conn)
@@ -626,6 +636,10 @@ ALTER TABLE public.gl_entries
 ALTER TABLE public.gl_entries ALTER COLUMN entered_at SET DEFAULT now();
 """
 
+# 0.7.50, see LOAN_SCHEMA_PROBE. Two small tables nothing but the loans use, so
+# the block itself is cheap enough for every test of a copy that is behind
+PENDING_LOAN_VERSION = '0.7.50'
+
 class DBTestCase(unittest.TestCase):
 	def setUp(self):
 		if _conn is None:
@@ -659,12 +673,15 @@ class DBTestCase(unittest.TestCase):
 			self.cursor.execute(minor_update_block(PENDING_SCAN_PRODUCT_VERSION))
 		if _entered_at_schema_pending:
 			self.cursor.execute(PENDING_ENTERED_AT_SCHEMA)
+		if _loan_schema_pending:
+			self.cursor.execute(minor_update_block(PENDING_LOAN_VERSION))
 		if _schema_pending or _settings_schema_pending \
 							or _gl_source_schema_pending \
 							or _payment_adjustment_schema_pending \
 							or _job_type_schema_pending \
 							or _scan_product_schema_pending \
-							or _entered_at_schema_pending:
+							or _entered_at_schema_pending \
+							or _loan_schema_pending:
 			# move the savepoint past the DDL. FakeDB.rollback () returns to
 			# test_sp, which was taken at import, so a window doing the usual
 			# DB.rollback () after a read would otherwise undo the columns just

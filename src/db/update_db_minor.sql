@@ -2305,3 +2305,86 @@ $BODY$
 	RETURN;
 	END;
 $BODY$;
+
+--0.7.50
+/* What a loan is paid with, and when. The payment window asked for all of it
+   again at every payment, so the interest of one loan is on several accounts.
+
+   interest_rate is per cent a year. next_payment_date is when the to do list
+   starts to remind of it. A loan with no period has no schedule: nothing is due
+   on a day, and the next payment date is empty as well.
+
+   What the loans there are need is filled in only while the column is made.
+   This file runs again from the top at every upgrade, and by then somebody may
+   have emptied it on purpose. The columns are asked for first rather than left
+   to IF NOT EXISTS, which skips the column and can still add its foreign key a
+   second time. */
+DO $$
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+					(table_schema, table_name, column_name) =
+					('public', 'loans', 'interest_account')) THEN
+		ALTER TABLE public.loans ADD COLUMN interest_account bigint
+			REFERENCES public.gl_accounts(number)
+			ON UPDATE CASCADE ON DELETE RESTRICT;
+		UPDATE public.loans SET interest_account = latest.debit_account
+			FROM (SELECT DISTINCT ON (lp.loan_id) lp.loan_id, ge.debit_account
+					FROM public.loan_payments AS lp
+					JOIN public.gl_entries AS ge
+						ON ge.id = lp.gl_entries_interest_id
+					WHERE ge.amount > 0.00 AND ge.debit_account IS NOT NULL
+					ORDER BY lp.loan_id, ge.date_inserted DESC, ge.id DESC)
+				AS latest
+			WHERE latest.loan_id = loans.id;
+	END IF;
+	IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+					(table_schema, table_name, column_name) =
+					('public', 'loans', 'interest_rate')) THEN
+		ALTER TABLE public.loans ADD COLUMN interest_rate numeric(6,3)
+			CONSTRAINT loans_interest_rate_not_negative
+				CHECK (interest_rate >= 0.000);
+	END IF;
+	IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+					(table_schema, table_name, column_name) =
+					('public', 'loans', 'payment_amount')) THEN
+		ALTER TABLE public.loans ADD COLUMN payment_amount numeric(12,2)
+			CONSTRAINT loans_payment_amount_not_negative
+				CHECK (payment_amount >= 0.00);
+	END IF;
+	/* From the first day of the month, or whatever the period is, as the
+	   reminder was until now */
+	IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+					(table_schema, table_name, column_name) =
+					('public', 'loans', 'next_payment_date')) THEN
+		ALTER TABLE public.loans ADD COLUMN next_payment_date date
+			CONSTRAINT loans_next_payment_date_year CHECK
+				(next_payment_date BETWEEN '1900-01-01' AND '2100-12-31');
+		UPDATE public.loans SET next_payment_date =
+				(date_trunc(period, last_payment_date::timestamp) +
+					(period_amount || ' ' || period)::interval)::date
+			WHERE period IN ('day', 'week', 'month', 'year');
+	END IF;
+	/* The lender works out the interest, and tells it on a statement that can be
+	   a year away. Until then what was posted is a guess. */
+	IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE
+					(table_schema, table_name, column_name) =
+					('public', 'loan_payments', 'estimated')) THEN
+		ALTER TABLE public.loan_payments
+			ADD COLUMN estimated boolean DEFAULT False NOT NULL;
+	END IF;
+END
+$$;
+ALTER TABLE public.loans ALTER COLUMN period DROP NOT NULL;
+/* A loan that is paid off by another one, or let go, has no interest line */
+ALTER TABLE public.loan_payments
+	ALTER COLUMN gl_entries_interest_id DROP NOT NULL;
+/* Other sessions also hear of a loan whose next payment moved */
+DROP TRIGGER IF EXISTS loan_update_trigger ON public.loans;
+CREATE TRIGGER loan_update_trigger AFTER UPDATE ON public.loans
+	FOR EACH ROW WHEN (
+		NEW.last_payment_date IS DISTINCT FROM OLD.last_payment_date OR
+		NEW.next_payment_date IS DISTINCT FROM OLD.next_payment_date OR
+		NEW.finished          IS DISTINCT FROM OLD.finished OR
+		NEW.period            IS DISTINCT FROM OLD.period OR
+		NEW.period_amount     IS DISTINCT FROM OLD.period_amount
+	) EXECUTE PROCEDURE public.loan_updated();
