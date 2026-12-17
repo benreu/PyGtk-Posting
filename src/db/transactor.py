@@ -1031,10 +1031,10 @@ def resync_invoice_accounts (invoice_id):
 	post_invoice_accounts (date, invoice_id, total, gl_entries_id)
 	return total
 
-def post_paid_invoice (date, invoice_id):
+def post_held_back (date, invoice_id):
 	'''post what cash basis books hold back until an invoice is paid: its income,
-	its tax and its cost. Accrual books got that with the invoice, and a finance
-	charge posted its own when it was made, so for those there is nothing to do.
+	its tax and its cost. A finance charge posted its own when it was made, so
+	for that there is nothing to do.
 
 	It is the total that is posted, not what is due. The difference is a
 	discount, and customer_discount takes that off the receivable
@@ -1044,11 +1044,19 @@ def post_paid_invoice (date, invoice_id):
 	over finishes its transaction, where a new one would post it twice'''
 	c = DB.cursor()
 	c.execute("SELECT total, gl_entries_id FROM invoices WHERE id = %s "
-				"AND NOT COALESCE(finance_charge, False) "
-				"AND NOT (SELECT accrual_based FROM settings)", (invoice_id,))
+				"AND NOT COALESCE(finance_charge, False)", (invoice_id,))
 	for total, gl_entries_id in c.fetchall():
 		post_invoice_accounts (date, invoice_id, total, gl_entries_id)
 	c.close()
+
+def post_paid_invoice (date, invoice_id):
+	"accrual books got the income with the invoice, the others get it now"
+	c = DB.cursor()
+	c.execute("SELECT accrual_based FROM settings")
+	accrual_based = c.fetchone()[0]
+	c.close()
+	if not accrual_based:
+		post_held_back (date, invoice_id)
 
 def pay_invoice_with_credit (invoice_id, payment_id, date):
 	'''mark an invoice paid with money the customer already had on account.
@@ -1619,13 +1627,14 @@ class MiscRevenueTransaction :
 		c.close()
 
 def switch_to_accrual_based ():
+	'''post what the cash based books were holding back, of every invoice and
+	order that is not paid yet. From now on it is posted with the invoice or the
+	order, so nothing would when these are paid'''
 	cursor = DB.cursor()
-	cursor.execute ("SELECT id, amount_due FROM invoices "
+	cursor.execute ("SELECT id FROM invoices "
 					"WHERE (canceled, posted, paid) = (False, True, False)")
 	for row in cursor.fetchall():
-		invoice_id = row[0]
-		amount = row[1]
-		post_invoice_accounts (datetime.today(), invoice_id, amount)
+		post_held_back (datetime.today(), row[0])
 	cursor.execute ("SELECT id FROM purchase_orders "
 					"WHERE (paid, canceled, closed, invoiced) = "
 					"(False, False, True, True)")

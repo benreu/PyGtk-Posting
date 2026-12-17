@@ -31,8 +31,9 @@
     <item><title><gui>Accounting method</gui></title>
     <p><gui>Cash based</gui> books income and expenses when they are paid;
     <gui>Accrual based</gui> books them when they are invoiced. Switching to
-    accrual asks first and cannot be switched back. Ask your accountant before
-    changing it.</p></item>
+    accrual asks first and cannot be switched back. On that day it books the
+    income and expenses of every unpaid invoice and purchase order. Ask your
+    accountant before changing it.</p></item>
     <item><title><gui>PO number precision</gui></title>
     <p>How many decimal places purchase order quantities and prices keep. A
     product's cost keeps as many as the price, and always its cents.
