@@ -1,0 +1,50 @@
+<page xmlns="http://projectmallard.org/1.0/"
+      type="topic"
+      id="loan_statement">
+
+  <info>
+  <link type="guide" xref="accounting"/>
+  <link type="seealso" xref="loans"/>
+  <link type="seealso" xref="loan_payment"/>
+  <link type="seealso" xref="loan_payments"/>
+  <desc>Put in the real interest when the lender's statement comes.</desc>
+    <credit type="author">
+      <name>Reuben Rissler</name>
+      <email>pygtk.posting@gmail.com</email>
+    </credit>
+  </info>
+
+  <title>Lender's statement</title>
+
+  <p>Some lenders only tell you the interest on a statement. Until it comes, the
+  interest in those payments is an estimate. This window lists the estimates of
+  one loan, so you can correct them from the statement. Open it with
+  <gui>Lender's statement</gui> in <link xref="loans"/> or in <link
+  xref="loan_payments"/>.</p>
+
+  <steps>
+    <item><p>Choose the <gui>Loan</gui>, if it isn't chosen already.</p></item>
+    <item><p>Click the <gui>Interest</gui> of a payment and type what the
+    statement has. The <gui>Principal</gui> is the rest of the payment.
+    <gui>On the statement</gui> gets checked. If the estimate was right, check
+    it yourself.</p></item>
+    <item><p>Type the balance from the statement in <gui>Owed by the
+    statement</gui>. The note beside it says how far off <gui>Owed by these
+    payments</gui> is, which is what is owed after the last payment that is
+    checked.</p></item>
+    <item><p>Click <gui>Save</gui>.</p></item>
+  </steps>
+
+  <p>Payments that came after the statement stay estimates, in slanted numbers.
+  <gui>Estimate again</gui> works out their interest from the corrected balance.
+  It needs the loan's interest rate, see <gui>Edit</gui> in <link
+  xref="loans"/>.</p>
+
+  <p>Saving changes how the payments are split between interest and principal. What
+  the bank account paid stays the same, so a reconciled payment can be corrected
+  too. A payment in a closed fiscal year can't be changed.</p>
+
+  <note><p>If a small difference is left that you can't find, you can still
+  save. It stays in what is owed on the loan.</p></note>
+
+</page>

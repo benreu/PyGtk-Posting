@@ -6,6 +6,7 @@
   <link type="guide" xref="accounting"/>
   <link type="seealso" xref="loan_payment"/>
   <link type="seealso" xref="loan_payments"/>
+  <link type="seealso" xref="loan_statement"/>
   <desc>Record money the business has borrowed.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
@@ -83,6 +84,8 @@
     <item><p><gui>Pay</gui> opens <link xref="loan_payment"/>, and
     <gui>History</gui> shows every payment in <link
     xref="loan_payments"/>.</p></item>
+    <item><p><gui>Lender's statement</gui> opens <link xref="loan_statement"/>,
+    when the loan has payments <gui>To confirm</gui>.</p></item>
     <item><p><gui>Finish</gui> ends a loan. If something is still owed, choose the
     date and the account that takes the rest. Use equity when the loan was
     forgiven. Use the interest account when the rest is only left because too much

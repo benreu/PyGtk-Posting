@@ -131,6 +131,22 @@
                   </packing>
                 </child>
                 <child>
+                  <object class="GtkButton" id="statement_button">
+                    <property name="label" translatable="yes">Lender's statement</property>
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="receives-default">True</property>
+                    <property name="sensitive">False</property>
+                    <property name="tooltip-text" translatable="yes">Put in the interest the lender charged, for payments that have only an estimate</property>
+                    <signal name="clicked" handler="statement_clicked" swapped="no"/>
+                  </object>
+                  <packing>
+                    <property name="expand">False</property>
+                    <property name="fill">True</property>
+                    <property name="position">3</property>
+                  </packing>
+                </child>
+                <child>
                   <object class="GtkButton" id="history_button">
                     <property name="label" translatable="yes">History</property>
                     <property name="visible">True</property>
@@ -143,7 +159,7 @@
                   <packing>
                     <property name="expand">False</property>
                     <property name="fill">True</property>
-                    <property name="position">3</property>
+                    <property name="position">4</property>
                   </packing>
                 </child>
                 <child>
@@ -158,7 +174,7 @@
                   <packing>
                     <property name="expand">False</property>
                     <property name="fill">True</property>
-                    <property name="position">4</property>
+                    <property name="position">5</property>
                   </packing>
                 </child>
                 <child>
@@ -173,7 +189,7 @@
                   <packing>
                     <property name="expand">False</property>
                     <property name="fill">True</property>
-                    <property name="position">5</property>
+                    <property name="position">6</property>
                   </packing>
                 </child>
                 <child>
@@ -187,7 +203,7 @@
                   <packing>
                     <property name="expand">False</property>
                     <property name="fill">True</property>
-                    <property name="position">6</property>
+                    <property name="position">7</property>
                     <property name="pack-type">end</property>
                   </packing>
                 </child>
@@ -219,6 +235,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">150</property>
                         <property name="title" translatable="yes">Lender</property>
                         <property name="sort-column-id">1</property>
                         <child>
@@ -233,6 +250,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">95</property>
                         <property name="title" translatable="yes">Started</property>
                         <property name="sort-column-id">2</property>
                         <child>
@@ -247,13 +265,14 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="sizing">fixed</property>
+                        <property name="fixed-width">150</property>
                         <property name="title" translatable="yes">Description</property>
                         <property name="expand">True</property>
                         <property name="sort-column-id">4</property>
                         <child>
                           <object class="GtkCellRendererText">
                             <property name="ellipsize">middle</property>
-                            <property name="width-chars">18</property>
                           </object>
                           <attributes>
                             <attribute name="text">4</attribute>
@@ -264,6 +283,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">95</property>
                         <property name="title" translatable="yes">Borrowed</property>
                         <property name="alignment">1</property>
                         <property name="sort-column-id">5</property>
@@ -280,6 +300,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">80</property>
                         <property name="title" translatable="yes">Owed</property>
                         <property name="alignment">1</property>
                         <property name="sort-column-id">7</property>
@@ -296,6 +317,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">70</property>
                         <property name="title" translatable="yes">Interest</property>
                         <property name="alignment">1</property>
                         <child>
@@ -311,6 +333,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">130</property>
                         <property name="title" translatable="yes">Next payment</property>
                         <property name="sort-column-id">10</property>
                         <child>
@@ -325,6 +348,7 @@
                     <child>
                       <object class="GtkTreeViewColumn">
                         <property name="resizable">True</property>
+                        <property name="min-width">105</property>
                         <property name="title" translatable="yes">To confirm</property>
                         <property name="alignment">1</property>
                         <property name="sort-column-id">12</property>

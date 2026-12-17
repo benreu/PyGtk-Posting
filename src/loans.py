@@ -144,6 +144,8 @@ class LoanGUI :
 			self.builder.get_object(name).set_sensitive(chosen)
 		self.builder.get_object('pay_button').set_sensitive(
 													chosen and not finished)
+		self.builder.get_object('statement_button').set_sensitive(
+										chosen and model[iter_][12] != 0)
 		self.builder.get_object('finish_button').set_label(
 										'Reopen' if finished else 'Finish')
 
@@ -211,6 +213,11 @@ class LoanGUI :
 		import loan_payment
 		loan_payment.LoanPaymentGUI(self.selected_loan_id())
 
+	def statement_clicked (self, button):
+		import loan_statement
+		loan_statement.LoanStatementGUI(self.selected_loan_id(), self.window,
+										self.populate_loans)
+
 	def history_clicked (self, button):
 		from reports import loan_payments
 		loan_payments.LoanPaymentsGUI(self.selected_loan_id())
@@ -251,7 +258,13 @@ class LoanGUI :
 		result = dialog.run()
 		self.calendar.accept_typed() # Enter does not leave the entry
 		dialog.hide()
-		if result != Gtk.ResponseType.ACCEPT or self.calendar.get_date() == None:
+		if result != Gtk.ResponseType.ACCEPT:
+			return
+		# what was just typed can be a day that nothing is posted on
+		if not self.builder.get_object('finish_post_button').get_sensitive():
+			gui_utils.show_error(self.window, self.builder.get_object(
+						'finish_hint_label').get_label() or
+						"Choose the account that takes the rest.")
 			return
 		combo = self.builder.get_object('finish_account_combo')
 		transactor.write_off_loan(loan.id, self.calendar.get_date(),

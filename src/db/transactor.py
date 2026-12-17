@@ -1673,6 +1673,8 @@ def create_loan (date, amount, liability_account, debit_account,
 	date goes to the entry as well as to its header. The entry's own default is
 	now (), which would date the ledger line today while its header carried the
 	date the loan started'''
+	if None in (liability_account, debit_account):
+		raise ValueError("a loan has two sides, and one of them has no account")
 	cursor = DB.cursor()
 	cursor.execute("WITH new_row AS "
 						"(INSERT INTO gl_transactions "
@@ -1778,11 +1780,12 @@ def delete_loan (loan_id):
 						row)
 	cursor.close()
 
-def correct_loan_interest (loan_id, interest, estimated = False):
+def correct_loan_interest (loan_id, interest, estimates = ()):
 	'''changes how much of posted payments was interest, for {payment id:
-	interest}. The rest of each payment is principal, so the bank's line stays as
-	it is, reconciled or not. What is owed changes with it, and so can whether
-	the loan is paid. Raises UserError for what can not be'''
+	interest}. Those with their id in estimates are still a guess. The rest of
+	each payment is principal, so the bank's line stays as it is, reconciled or
+	not. What is owed changes with it, and so can whether the loan is paid.
+	Raises UserError for what can not be'''
 	cursor = DB.cursor()
 	cursor.execute("SELECT interest_account FROM loans WHERE id = %s FOR UPDATE",
 					(loan_id,))
@@ -1823,7 +1826,8 @@ def correct_loan_interest (loan_id, interest, estimated = False):
 						(total - amount, principal_id))
 		cursor.execute("UPDATE loan_payments SET "
 							"(gl_entries_interest_id, estimated) = (%s, %s) "
-						"WHERE id = %s", (interest_id, estimated, payment_id))
+						"WHERE id = %s",
+						(interest_id, payment_id in estimates, payment_id))
 	loan = loan_ledger.loan(loan_id)
 	if loan.owed < 0:
 		raise UserError("That would be $%s more principal than was owed on %s."

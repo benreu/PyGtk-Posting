@@ -15,9 +15,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
+from decimal import Decimal, InvalidOperation
 from gi.repository import Gtk
+from dateutils import fiscal_check, format_day
+from db import loan_ledger, transactor
 from db_connection import DB, broadcaster
 from constants import ui_directory
+import gui_utils
 import user_manual
 import admin_utils
 
@@ -32,6 +36,7 @@ class LoanPaymentsGUI(Gtk.Builder):
 
 		self.loan_payment_store = self.get_object('loan_payments_store')
 		self.loan_store = self.get_object('loan_store')
+		self.loan_id = None
 		self.populate_loans ()
 		self.handler_ids = list()
 		for connection in (("admin_changed", self.admin_changed), ):
@@ -50,6 +55,10 @@ class LoanPaymentsGUI(Gtk.Builder):
 		renderer = self.get_object ('cellrenderertext4')
 		column.set_cell_data_func(renderer, self.cell_func, 4)
 		
+		column = self.get_object ('balance_column')
+		renderer = self.get_object ('balance_renderer')
+		column.set_cell_data_func(renderer, self.cell_func, 9)
+
 		self.window = self.get_object('window1')
 		user_manual.bind_f1(self.window, "loan_payments")
 		self.window.show_all()
@@ -78,10 +87,14 @@ class LoanPaymentsGUI(Gtk.Builder):
 		loan_id = combo.get_active_id ()
 		if loan_id != None :
 			self.loan_id = loan_id
-			self.populate_loan_payments()
-			self.populate_loan_totals()
-			DB.rollback()
+			self.populate ()
 
+	def populate (self):
+		if self.loan_id == None:
+			return
+		self.populate_loan_payments()
+		self.populate_loan_totals()
+		DB.rollback()
 
 	def populate_loan_payments (self):
 		selection = self.get_object('loan_payment_selection')
@@ -90,71 +103,54 @@ class LoanPaymentsGUI(Gtk.Builder):
 		if iter_ != None:
 			path = model.get_path(iter_)
 		self.loan_payment_store.clear()
-		c = DB.cursor()
-		c.execute("SELECT "
-						"lp.id, "
-						"c.name, "
-						"total.amount::float, "
-						"principal.amount::float, "
-						"interest.amount::float, "
-						"total.date_inserted::text, "
-						"format_date(total.date_inserted), "
-						"ga.name, "
-						"total.reconciled "
-					"FROM loan_payments AS lp "
-					"JOIN gl_entries AS total "
-						"ON total.id = lp.gl_entries_total_id "
-					"JOIN gl_entries AS principal "
-						"ON principal.id = lp.gl_entries_principal_id "
-					"JOIN gl_entries AS interest "
-						"ON interest.id = lp.gl_entries_interest_id "
-					"JOIN contacts AS c ON c.id = lp.contact_id "
-					"JOIN gl_accounts AS ga "
-						"ON ga.number = total.credit_account "
-					"WHERE lp.loan_id = %s ORDER BY principal.date_inserted", 
-					(self.loan_id,))
-		for row in c.fetchall():
-			self.loan_payment_store.append(row)
+		for payment in loan_ledger.payments(self.loan_id):
+			self.loan_payment_store.append([payment.id,
+											payment.lender,
+											payment.total,
+											payment.principal,
+											payment.interest,
+											str(payment.date),
+											format_day(payment.date),
+											payment.paid_from,
+											payment.reconciled,
+											payment.balance,
+											payment.estimated])
 		if path != None:
 			selection.select_path(path)
 			treeview = self.get_object('treeview1')
 			treeview.scroll_to_cell(path, None, True, 0.5, 0.5)
 
 	def populate_loan_totals (self):
+		loan = loan_ledger.loan(self.loan_id)
+		payments = loan_ledger.payments(self.loan_id)
 		c = DB.cursor()
-		c.execute("SELECT "
-						"format_date(l.date_received), "
-						"l.period_amount::text ||' '||l.period||'(s)', "
-						"c.name, "
-						"liability.name, "
-						"l.finished, "
-						"l.amount::money, "
-						"COALESCE(SUM(principal.amount), 0.00)::money, "
-						"COALESCE(l.amount - SUM(principal.amount), 0.00)::money, "
-						"COALESCE(SUM(interest.amount), 0.00)::money "
-					"FROM loans AS l "
-					"LEFT JOIN loan_payments AS lp ON l.id = lp.loan_id "
-					"LEFT JOIN gl_entries AS principal "
-						"ON principal.id = lp.gl_entries_principal_id "
-					"LEFT JOIN gl_entries AS interest "
-						"ON interest.id = lp.gl_entries_interest_id "
-					"JOIN gl_accounts AS liability "
-						"ON liability.number = l.liability_account "
-					"JOIN contacts AS c ON c.id = l.contact_id "
-					"WHERE l.id = %s "
-					"GROUP BY l.amount, l.date_received, l.period_amount, "
-					"l.period, l.finished, liability.name, c.name", 
-					(self.loan_id,))
-		for row in c.fetchall():
-			self.get_object('date_started_entry').set_text(row[0])
-			self.get_object('payment_period_entry').set_text(row[1])
-			self.get_object('contact_name_entry').set_text(row[2])
-			self.get_object('liability_account_entry').set_text(row[3])
-			self.get_object('finished_checkbutton').set_active(row[4])
-			self.get_object('loan_total_entry').set_text(row[5])
-			self.get_object('principal_paid_entry').set_text(row[6])
-			self.get_object('principal_unpaid_entry').set_text(row[7])
-			self.get_object('interest_paid_entry').set_text(row[8])
+		c.execute("SELECT name FROM gl_accounts WHERE number = %s",
+					(loan.liability_account,))
+		account = c.fetchone()
+		c.close()
+		period = 'No schedule'
+		if loan.period != None:
+			period = '%s %s(s)' % (loan.period_amount, loan.period)
+		for name, text in (
+				('date_started_entry', format_day(loan.date_received)),
+				('payment_period_entry', period),
+				('contact_name_entry', loan.lender),
+				('liability_account_entry', account[0] if account else ''),
+				('loan_total_entry', self.money(loan.amount)),
+				('principal_paid_entry', self.money(loan.amount - loan.owed)),
+				('principal_unpaid_entry', self.money(loan.owed)),
+				('interest_paid_entry', self.money(sum(p.interest
+												for p in payments)))):
+			self.get_object(name).set_text(text)
+		self.get_object('finished_checkbutton').set_active(loan.finished)
+
+	def money (self, amount):
+		return '${:,.2f}'.format(amount)
+
+	def statement_clicked (self, button):
+		import loan_statement
+		loan_statement.LoanStatementGUI(self.loan_id, self.window,
+										self.populate)
 
 ### admin section
 
@@ -207,23 +203,25 @@ class LoanPaymentsGUI(Gtk.Builder):
 			return
 		renderer = self.get_object('principal_cellrenderer')
 		renderer.set_property('editable', False)
-		row_id = model[iter_][0]
-		total = model[iter_][2]
-		c = DB.cursor()
-		c.execute("UPDATE gl_entries SET amount = %s WHERE id = "
-					"(SELECT gl_entries_principal_id "
-						"FROM loan_payments WHERE id = %s); "
-					"UPDATE gl_entries SET amount = "
-						"(SELECT "
-							"(SELECT amount FROM gl_entries WHERE id = "
-								"(SELECT gl_entries_total_id "
-								"FROM loan_payments WHERE id = %s)) "
-						"- %s::numeric(12, 2) ) "
-					"WHERE id = "
-						"(SELECT gl_entries_interest_id "
-						"FROM loan_payments WHERE id = %s) ", 
-					(text, row_id, row_id, text, row_id))
+		payment = [p for p in loan_ledger.payments(self.loan_id)
+					if p.id == model[iter_][0]][0]
+		problem, _ = fiscal_check(payment.date)
+		DB.rollback()
+		if problem:
+			gui_utils.show_error(self.window, problem)
+			return
+		try:
+			principal = Decimal(text.replace(',', ''))
+		except InvalidOperation:
+			return
+		estimates = [payment.id] if payment.estimated else []
+		try:
+			transactor.correct_loan_interest(self.loan_id,
+									{payment.id: payment.total - principal},
+									estimates)
+		except gui_utils.UserError as e:
+			DB.rollback()
+			gui_utils.show_error(self.window, e)
+			return
 		DB.commit()
-		self.populate_loan_payments()
-
-
+		self.populate()

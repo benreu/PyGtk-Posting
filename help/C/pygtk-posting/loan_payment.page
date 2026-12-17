@@ -6,6 +6,7 @@
   <link type="guide" xref="accounting"/>
   <link type="seealso" xref="loans"/>
   <link type="seealso" xref="loan_payments"/>
+  <link type="seealso" xref="loan_statement"/>
   <desc>Pay a loan, split into principal and interest.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
@@ -36,7 +37,7 @@
 
   <p>Some lenders only tell you the interest on a statement, months later. Leave
   <gui>The interest is an estimate until the lender's statement</gui> checked
-  for those, and correct the payment in <link xref="loan_payments"/> when the
+  for those. <link xref="loan_statement"/> puts in the real interest when the
   statement comes.</p>
 
   <list>

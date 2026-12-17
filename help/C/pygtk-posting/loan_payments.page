@@ -6,6 +6,7 @@
   <link type="guide" xref="reports#other"/>
   <link type="seealso" xref="loans"/>
   <link type="seealso" xref="loan_payment"/>
+  <link type="seealso" xref="loan_statement"/>
   <desc>Every payment on a loan, and how much is left.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
@@ -16,15 +17,24 @@
   <title>Loan payments report</title>
 
   <p>The <gui>Loan payments</gui> button of the <link
-  xref="main_reports_window"/> opens this report. Choose one of the
-  <gui>Loans</gui>, and its payments are listed with how much of each was
-  principal and how much interest. Under <gui>Loan info</gui> are when it
-  started, its payment period, the contact and liability account, the loan
-  total, and the principal paid and unpaid, interest paid and whether it is
-  <gui>Finished</gui>.</p>
+  xref="main_reports_window"/> opens this report, and so does
+  <gui>History</gui> in <link xref="loans"/>. Choose one of the
+  <gui>Loans</gui>. Its payments are listed with how much of each was principal
+  and how much interest, and what was still owed after it. A loan that was paid
+  off by another loan, or written off, shows that as a payment too.</p>
 
-  <p>To correct how a payment was split, check <gui>Edit mode</gui> in the
+  <p>Under <gui>Loan info</gui> are when it started, its payment period, the
+  contact and liability account, the loan total, the principal paid and unpaid,
+  the interest paid, and whether it is <gui>Finished</gui>.</p>
+
+  <p>When <gui>Estimate</gui> is checked, the interest of that payment is a guess
+  until the lender's statement comes. Click <gui>Lender's statement</gui> to put
+  in what it really was, see <link xref="loan_statement"/>.</p>
+
+  <p>To correct how any other payment was split, check <gui>Edit mode</gui> in the
   window menu, which asks for the administrator password, then right click
-  the payment and choose <gui>Edit principal</gui>.</p>
+  the payment and choose <gui>Edit principal</gui>. The principal can't be more
+  than the payment, or more than was owed, and a payment in a closed fiscal year
+  can't be changed.</p>
 
 </page>

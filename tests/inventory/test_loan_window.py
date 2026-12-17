@@ -68,6 +68,14 @@ class CreateLoanTest(DBTestCase):
 		self.assertEqual(entry_date, LOAN_DAY)
 		self.assertEqual(header_date, LOAN_DAY)
 
+	def test_a_side_without_an_account_is_not_posted(self):
+		before = self.one("SELECT count(*) FROM gl_entries")
+		for liability, went in ((self.liability, None), (None, self.bank)):
+			with self.assertRaises(ValueError):
+				self.transactor.create_loan(LOAN_DAY, Decimal('5.00'), liability,
+											went)
+		self.assertEqual(self.one("SELECT count(*) FROM gl_entries"), before)
+
 	def test_the_loan_is_one_entry_and_balances(self):
 		'''one row carrying both accounts, not a sibling pair:
 		loans.gl_entries_id is a single reference to it'''
@@ -391,8 +399,10 @@ class LoanWindowTest (LoanTestCase):
 			gui.calendar.set_date(day)
 			self.ready = self.get('finish_post_button').get_sensitive()
 			return response
-		with mock.patch.object(Gtk.Dialog, 'run', run):
+		with mock.patch.object(Gtk.Dialog, 'run', run), \
+				mock.patch('gui_utils.show_error') as show_error:
 			gui.finish_clicked(None)
+		return show_error.call_args and show_error.call_args[0][1]
 
 	def test_what_is_left_goes_to_the_account_chosen (self):
 		loan_id = self.new_loan('1000.00')
@@ -400,8 +410,12 @@ class LoanWindowTest (LoanTestCase):
 		gui = self.window(loan_id)
 		self.finish(gui, self.equity, Gtk.ResponseType.CANCEL)
 		self.assertFalse(self.loan_ledger.loan(loan_id).finished)
-		self.finish(gui, self.equity, day = date(2025, 5, 1))
+		self.assertIn('Closed is closed', self.finish(gui, self.equity,
+													day = date(2025, 5, 1)))
 		self.assertFalse(self.ready)
+		self.assertFalse(self.loan_ledger.loan(loan_id).finished)
+		self.assertIn('Choose the account', self.finish(gui, None),
+						'one side of it went nowhere')
 		self.assertFalse(self.loan_ledger.loan(loan_id).finished)
 		self.finish(gui, self.equity)
 		self.assertTrue(self.ready)

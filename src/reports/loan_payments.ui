@@ -14,11 +14,11 @@
       <!-- column-name contact_name -->
       <column type="gchararray"/>
       <!-- column-name total -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name principal -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name interest -->
-      <column type="gfloat"/>
+      <column type="gdouble"/>
       <!-- column-name date -->
       <column type="gchararray"/>
       <!-- column-name formatted_date -->
@@ -26,6 +26,10 @@
       <!-- column-name account -->
       <column type="gchararray"/>
       <!-- column-name reconciled -->
+      <column type="gboolean"/>
+      <!-- column-name balance -->
+      <column type="gdouble"/>
+      <!-- column-name estimated -->
       <column type="gboolean"/>
     </columns>
   </object>
@@ -63,7 +67,7 @@
     <property name="border-width">10</property>
     <property name="title" translatable="yes">Loan Payments</property>
     <property name="window-position">center</property>
-    <property name="default-width">700</property>
+    <property name="default-width">850</property>
     <property name="default-height">500</property>
     <signal name="destroy" handler="destroy" swapped="no"/>
     <child>
@@ -110,6 +114,21 @@
               </packing>
             </child>
             <child>
+              <object class="GtkButton" id="statement_button">
+                <property name="label" translatable="yes">Lender's statement</property>
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="receives-default">True</property>
+                <property name="tooltip-text" translatable="yes">Put in the interest the lender charged</property>
+                <signal name="clicked" handler="statement_clicked" swapped="no"/>
+              </object>
+              <packing>
+                <property name="expand">False</property>
+                <property name="fill">True</property>
+                <property name="position">2</property>
+              </packing>
+            </child>
+            <child>
               <object class="GtkMenuButton">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
@@ -123,7 +142,7 @@
               <packing>
                 <property name="expand">False</property>
                 <property name="fill">True</property>
-                <property name="position">2</property>
+                <property name="position">3</property>
               </packing>
             </child>
           </object>
@@ -210,6 +229,36 @@
                       </object>
                       <attributes>
                         <attribute name="text">4</attribute>
+                      </attributes>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkTreeViewColumn">
+                    <property name="resizable">True</property>
+                    <property name="title" translatable="yes">Estimate</property>
+                    <property name="sort-column-id">10</property>
+                    <child>
+                      <object class="GtkCellRendererToggle">
+                      </object>
+                      <attributes>
+                        <attribute name="active">10</attribute>
+                      </attributes>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkTreeViewColumn" id="balance_column">
+                    <property name="resizable">True</property>
+                    <property name="title" translatable="yes">Owed after it</property>
+                    <property name="alignment">1</property>
+                    <property name="sort-column-id">9</property>
+                    <child>
+                      <object class="GtkCellRendererText" id="balance_renderer">
+                        <property name="xalign">1</property>
+                      </object>
+                      <attributes>
+                        <attribute name="text">9</attribute>
                       </attributes>
                     </child>
                   </object>
