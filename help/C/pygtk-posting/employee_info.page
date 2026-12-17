@@ -4,7 +4,6 @@
 
   <info>
   <link type="guide" xref="payroll"/>
-  <link type="seealso" xref="pay_stub"/>
   <desc>Wages, withholding and tax forms for each employee.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>

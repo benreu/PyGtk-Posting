@@ -4,7 +4,7 @@
 
   <info>
   <link type="guide" xref="index#menus" group="payroll"/>
-  <desc>Employee information and pay stubs.</desc>
+  <desc>Employee information.</desc>
     <credit type="author">
       <name>Reuben Rissler</name>
       <email>pygtk.posting@gmail.com</email>
@@ -13,6 +13,6 @@
 
   <title>Payroll menu</title>
 
-  <p>The <gui>Payroll</gui> menu is only available after <guiseq><gui>Administration</gui><gui>Admin login</gui></guiseq>. It keeps what is needed to pay employees and the pay stubs written to them.</p>
+  <p>The <gui>Payroll</gui> menu is only available after <guiseq><gui>Administration</gui><gui>Admin login</gui></guiseq>. It keeps what is needed to pay employees. PyGtk Posting does not work out pay or write pay checks yet.</p>
 
 </page>

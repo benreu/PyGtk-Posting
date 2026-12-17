@@ -733,15 +733,6 @@
                       </object>
                     </child>
                     <child>
-                      <object class="GtkMenuItem" id="menuitem56">
-                        <property name="visible">True</property>
-                        <property name="can-focus">False</property>
-                        <property name="label" translatable="yes">Pay stub history</property>
-                        <property name="use-underline">True</property>
-                        <signal name="activate" handler="pay_stub_history" swapped="no"/>
-                      </object>
-                    </child>
-                    <child>
                       <object class="GtkMenuItem" id="menuitem40">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
@@ -1229,15 +1220,6 @@
                         <property name="label" translatable="yes">Employee info</property>
                         <property name="use-underline">True</property>
                         <signal name="activate" handler="employee_info_activated" swapped="no"/>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkMenuItem" id="menuitem78">
-                        <property name="visible">True</property>
-                        <property name="can-focus">False</property>
-                        <property name="label" translatable="yes">Manage payments</property>
-                        <property name="use-underline">True</property>
-                        <signal name="activate" handler="pay_stub_clicked" swapped="no"/>
                       </object>
                     </child>
                   </object>

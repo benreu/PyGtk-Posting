@@ -30,7 +30,6 @@ from db_connection import DB
 from constants import ui_directory, template_dir
 import open_file
 import gui_utils
-import user_manual
 
 UI_FILE = ui_directory + "/payroll/pay_stub.ui"
 
@@ -56,8 +55,6 @@ class PayStubGUI:
 		
 		self.populate_employee_combobox ()
 		self.window = self.builder.get_object('window1')
-		user_manual.bind_f1(self.window, "pay_stub")
-		user_manual.bind_f1(self.builder.get_object('window2'), "pay_stub")
 		self.window.show_all()
 		#t = '10/3'
 		#print(get_gcalccmd_result(t))
@@ -355,7 +352,7 @@ class PayStubGUI:
 				DB.rollback()
 
 	def help_clicked (self, button):
-		user_manual.show("pay_stub", self.window)
+		pass # no help page until the menu opens this window again
 		
 
 	def print_pay_check(self):

@@ -24,6 +24,9 @@ EXEMPT = {
 	'kit_products.py': 'nothing in the program opens it',
 	'write_check.py': 'nothing in the program opens it: no menu item '
 						'is connected to main_window.write_check',
+	'payroll/pay_stub.py': 'not finished, so the Payroll menu has no item for it',
+	'reports/pay_stub_history.py': 'no pay stubs to show until payroll/pay_stub.py '
+						'is finished, so the Reports menu has no item for it',
 }
 
 
